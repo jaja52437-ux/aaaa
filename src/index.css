@@ -247,6 +247,16 @@
   -webkit-backface-visibility: hidden;
 }
 
+@media (pointer: coarse) {
+  .animate-book-drift,
+  .animate-book-drift-open,
+  .animate-shadow-drift,
+  .animate-cover-sweep,
+  .animate-bookmark-sway {
+    animation: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-book-drift,
   .animate-book-drift-open,
