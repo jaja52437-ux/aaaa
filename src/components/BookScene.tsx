@@ -12,7 +12,6 @@ interface BookSceneProps {
   sheets: RenderedSheet[];
   currentStep: number;
   maxStep: number;
-  isMobile: boolean;
   layout: BookLayout;
   onStepChange: (nextStep: number) => void;
 }
@@ -79,7 +78,6 @@ export function BookScene({
   sheets,
   currentStep,
   maxStep,
-  isMobile,
   layout,
   onStepChange,
 }: BookSceneProps) {
@@ -200,9 +198,6 @@ export function BookScene({
         onStepChange(1);
       } else if (currentStep === maxStep) {
         onStepChange(maxStep - 1);
-      } else if (isMobile) {
-        if (relX < 0.36) onStepChange(currentStep - 1);
-        else onStepChange(currentStep + 1);
       } else {
         if (relX < 0.5) onStepChange(currentStep - 1);
         else onStepChange(currentStep + 1);
@@ -280,33 +275,6 @@ export function BookScene({
     }
 
     return { front, back };
-  }, [allBookmarks, sheets, maxStep]);
-
-  const mobileCardBookmarks = useMemo(() => {
-    type AttachedBookmark = { config: BookmarkConfig; targetStep: number; label: string };
-    const map = new Map<number, AttachedBookmark[]>();
-    const add = (cardIdx: number, entry: AttachedBookmark) => {
-      const list = map.get(cardIdx);
-      if (list) list.push(entry);
-      else map.set(cardIdx, [entry]);
-    };
-
-    const seenPages = new Set<number>();
-    for (const bm of allBookmarks) {
-      if (seenPages.has(bm.pageId)) continue;
-      seenPages.add(bm.pageId);
-      if (bm.pageId === 0) {
-        add(0, { config: bm, targetStep: 0, label: 'Go to Cover' });
-        continue;
-      }
-      const firstIdx = getBookmarkFirstSheetIndex(bm.pageId, sheets);
-      add(firstIdx + 1, {
-        config: bm,
-        targetStep: Math.min(maxStep, firstIdx + 1),
-        label: `Go to Page ${bm.pageId}`,
-      });
-    }
-    return map;
   }, [allBookmarks, sheets, maxStep]);
 
   const renderFrontCover = () => (
@@ -392,182 +360,7 @@ export function BookScene({
     />
   );
 
-  // Mobile single-sheet real 3D flip mode
-  if (isMobile) {
-    const totalMobileCards = sheets.length + 2;
-
-    return (
-      <div
-        onPointerDown={handlePointerDown}
-        onPointerUp={finishDrag}
-        onPointerCancel={finishDrag}
-        className="relative flex items-center justify-center w-full h-full touch-pan-y cursor-pointer book-stage"
-      >
-        <div
-          ref={bookRectRef}
-          className="relative animate-book-drift"
-          style={{
-            width: `${layout.width}px`,
-            height: `${layout.height}px`,
-            transformStyle: 'preserve-3d',
-          }}
-        >
-          {/* Grounded shadow deepening with real 3D thickness */}
-          <div
-            className="pointer-events-none absolute inset-0 rounded-[12px] blur-2xl animate-shadow-drift"
-            style={{
-              background: `rgba(14, 9, 5, ${Math.min(0.68, 0.42 + totalThicknessPx * 0.005)})`,
-              transform: `translateZ(${-totalThicknessPx - 14}px) translate3d(10px, ${16 + totalThicknessPx * 0.25}px, 0)`,
-            }}
-          />
-
-          {/* Solid back leather board recessed to z = -T */}
-          <div
-            className="absolute inset-0 rounded-[3px_12px_12px_3px] cloth-texture"
-            style={{
-              background: `linear-gradient(146deg, ${palette.base}, ${palette.deep})`,
-              transform: `translateZ(${-totalThicknessPx}px)`,
-              boxShadow: '0 22px 44px rgba(0,0,0,0.48)',
-            }}
-          />
-
-          {/* True 3D Spine face (left edge extruded backward into -Z) */}
-          <div
-            className="pointer-events-none absolute top-0 bottom-0 left-0 cloth-texture"
-            style={{
-              width: `${totalThicknessPx}px`,
-              transformOrigin: 'left center',
-              transform: 'rotateY(90deg)',
-              background: `linear-gradient(90deg, ${palette.deep} 0%, ${palette.highlight} 48%, ${palette.base} 82%, ${palette.deep} 100%)`,
-              boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.35), inset 0 -2px 6px rgba(0,0,0,0.35)',
-            }}
-          />
-
-          {/* True 3D Right fore-edge paper block tinted to match every page theme inside */}
-          <div
-            className="pointer-events-none absolute top-[3px] bottom-[3px] right-[3px]"
-            style={{
-              width: `${totalThicknessPx}px`,
-              transformOrigin: 'right center',
-              transform: 'rotateY(-90deg)',
-              backgroundImage: buildEdgeGradient(sheets, 'right-to-left'),
-              boxShadow: 'inset 0 0 10px rgba(0,0,0,0.28)',
-            }}
-          />
-
-          {/* True 3D Bottom paper block tinted to match every page theme inside */}
-          <div
-            className="pointer-events-none absolute left-[3px] right-[3px] bottom-[3px]"
-            style={{
-              height: `${totalThicknessPx}px`,
-              transformOrigin: 'bottom center',
-              transform: 'rotateX(90deg)',
-              backgroundImage: buildEdgeGradient(sheets, 'bottom-to-top'),
-              boxShadow: 'inset 0 6px 14px rgba(0,0,0,0.28)',
-            }}
-          />
-
-          {/* True 3D Top paper block tinted to match every page theme inside */}
-          <div
-            className="pointer-events-none absolute left-[3px] right-[3px] top-[3px]"
-            style={{
-              height: `${totalThicknessPx}px`,
-              transformOrigin: 'top center',
-              transform: 'rotateX(-90deg)',
-              backgroundImage: buildEdgeGradient(sheets, 'top-to-bottom'),
-              boxShadow: 'inset 0 -6px 14px rgba(0,0,0,0.24)',
-            }}
-          />
-
-          {Array.from({ length: totalMobileCards }).map((_, idx) => {
-            const isPast = idx < currentStep;
-            const rotateY = isPast ? -135 : 0;
-            const opacity = isPast ? 0 : 1;
-            const zIndex = turningLeaf === idx ? totalMobileCards + 8 : totalMobileCards - idx;
-
-            const cardBookmarks = mobileCardBookmarks.get(idx) ?? [];
-            const mobileZStep = Math.min(
-              0.8,
-              Math.max(0.28, (totalThicknessPx - 2) / Math.max(1, totalMobileCards))
-            );
-            const mobileBookmarkZ = Number(Math.min(0.16, mobileZStep * 0.25).toFixed(3));
-            // True 3D layer step ensures each card cleanly overlays bookmarks on cards behind it
-            const cardZ = (totalMobileCards - idx) * mobileZStep;
-
-            const transition = `${PAGE_TURN_TRANSITION}, opacity ${PAGE_TURN_DURATION_MS}ms ${PAGE_TURN_EASING}`;
-
-            return (
-              <div
-                key={idx === 0 ? 'cover' : idx === totalMobileCards - 1 ? 'back' : sheets[idx - 1].key}
-                className="absolute inset-0 preserve-3d"
-                style={{
-                  transformOrigin: 'left center',
-                  transform: `translateZ(${cardZ}px) rotateY(${rotateY}deg)`,
-                  opacity,
-                  zIndex,
-                  transition,
-                  pointerEvents: 'none',
-                }}
-              >
-                <div
-                  className={`absolute inset-0 overflow-hidden shadow-[0_6px_18px_rgba(0,0,0,0.18)] ${
-                    isPast ? 'pointer-events-none' : 'pointer-events-auto'
-                  }`}
-                  style={{
-                    borderRadius:
-                      idx === 0 || idx === totalMobileCards - 1
-                        ? '3px 12px 12px 3px'
-                        : '2px 8px 8px 2px',
-                    backfaceVisibility: 'hidden',
-                  }}
-                >
-                  {idx === 0 ? (
-                    renderFrontCover()
-                  ) : idx === totalMobileCards - 1 ? (
-                    renderBackCover()
-                  ) : (
-                    <PageCanvas sheet={sheets[idx - 1]} side="right" layout={layout} />
-                  )}
-
-                  {idx > 0 && idx < totalMobileCards - 1 && (
-                    <div
-                      className="pointer-events-none absolute inset-y-0 left-0 w-7"
-                      style={{
-                        background:
-                          'linear-gradient(90deg, rgba(0,0,0,0.24) 0%, rgba(0,0,0,0.07) 45%, transparent 100%)',
-                      }}
-                    />
-                  )}
-                </div>
-
-                {/* Bookmarks stay physically stuck to this card; cards ahead overlay the inner portion */}
-                {cardBookmarks.length > 0 && (
-                  <div
-                    className="pointer-events-none absolute inset-0"
-                    style={{ transform: `translateZ(${mobileBookmarkZ}px)` }}
-                  >
-                    {cardBookmarks.map((bm, bi) => (
-                      <Bookmark
-                        key={`mbm-${bm.config.pageId}-${bm.config.edge}-${bi}`}
-                        config={bm.config}
-                        palette={palette}
-                        label={bm.label}
-                        compact
-                        interactive={!isPast}
-                        onSelect={() => onStepChange(bm.targetStep)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  // Desktop double-sided hardcover spread with TRUE 3D extruded book blocks
+  // Canonical double-sided hardcover spread scaled proportionally to match Phone and PC identically
   const leaves = Array.from({ length: totalLeaves }).map((_, leafIndex) => {
     const isFirst = leafIndex === 0;
     const isLast = leafIndex === totalLeaves - 1;
@@ -625,16 +418,27 @@ export function BookScene({
       onPointerDown={handlePointerDown}
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
-      className="relative flex items-center justify-center w-full h-full touch-pan-y cursor-pointer book-stage"
+      className="relative flex items-center justify-center w-full h-full touch-pan-y cursor-pointer"
     >
+      {/* Proportional scale wrapper sits OUTSIDE .book-stage so 3D perspective & flips stay crisp */}
       <div
-        className={`relative ${isOpen ? 'animate-book-drift-open' : 'animate-book-drift'}`}
+        className="relative shrink-0 flex items-center justify-center"
         style={{
           width: `${layout.width}px`,
           height: `${layout.height}px`,
-          transformStyle: 'preserve-3d',
+          transform: layout.scale === 1 ? undefined : `scale(${layout.scale})`,
+          transformOrigin: 'center center',
         }}
       >
+        <div className="relative w-full h-full flex items-center justify-center book-stage">
+          <div
+            className={`relative ${isOpen ? 'animate-book-drift-open' : 'animate-book-drift'}`}
+            style={{
+              width: `${layout.width}px`,
+              height: `${layout.height}px`,
+              transformStyle: 'preserve-3d',
+            }}
+          >
         <div
           className="relative w-full h-full preserve-3d"
           style={{
@@ -915,6 +719,8 @@ export function BookScene({
               }}
             />
           )}
+        </div>
+      </div>
         </div>
       </div>
     </div>
