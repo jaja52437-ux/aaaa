@@ -427,6 +427,50 @@ export function CustomizeDrawer({
                 placeholder="Signature"
                 className="w-full h-8 px-3 rounded-lg bg-white border border-black/10 text-xs italic text-[#1D1B18] placeholder:text-[#9A9288] focus:outline-none focus:ring-2 focus:ring-[#1D1B18]/20"
               />
+              {/* Per-page text layout: Top-to-bottom vs Centered, and ruled Lines toggle */}
+              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-lg bg-black/[0.05]">
+                  {(['top', 'center'] as const).map((align) => {
+                    const active = (activePage.textAlign ?? 'top') === align;
+                    return (
+                      <button
+                        key={align}
+                        type="button"
+                        onClick={() => onPageUpdate(activePage.id, { textAlign: align })}
+                        className={`h-6 rounded-md text-[11px] font-medium capitalize transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-white text-[#1D1B18] shadow-xs'
+                            : 'text-[#625B54] hover:text-[#1D1B18]'
+                        }`}
+                      >
+                        {align}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-lg bg-black/[0.05]">
+                  {([
+                    { value: true, label: 'Lines' },
+                    { value: false, label: 'Plain' },
+                  ] as const).map((opt) => {
+                    const active = (activePage.showLines !== false) === opt.value;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => onPageUpdate(activePage.id, { showLines: opt.value })}
+                        className={`h-6 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-white text-[#1D1B18] shadow-xs'
+                            : 'text-[#625B54] hover:text-[#1D1B18]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {/* Page Media Mode: Letter only / Single Photo / Collage */}
