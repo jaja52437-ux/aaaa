@@ -570,9 +570,11 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
     );
   }
 
-  // Standard themed Letter sheet — full top-to-bottom ruled Notes layout inside the border
+  // Standard themed Letter sheet — supports Top vs Center alignment and ruled Notes lines
   const showFramedPhoto = isFirstPart && page.mediaMode === 'single' && singleSrc && !imgFailed;
   const lineHeightPx = showFramedPhoto ? 22 : 24;
+  const isCentered = page.textAlign === 'center';
+  const showLines = page.showLines !== false;
   const noteLineColor =
     page.theme === 'notebook'
       ? 'rgba(91, 136, 189, 0.32)'
@@ -601,8 +603,8 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
         <span className="font-mono tabular-nums">{pageNumberLabel}</span>
       </div>
 
-      {/* Full-height ruled Notes content filling top-to-bottom inside the border */}
-      <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-start pt-2 pb-1 overflow-hidden">
+      {/* Full-height ruled Notes content (Top-to-bottom or Vertically/Horizontally Centered) */}
+      <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-start pt-1.5 pb-1 overflow-hidden">
         {showFramedPhoto && (
           <div
             className="w-full h-[38%] max-h-[175px] shrink-0 overflow-hidden rounded-[2px] mb-2"
@@ -626,6 +628,8 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
         {isFirstPart && page.title && (
           <h2
             className={`${meta.headingClass} ${
+              isCentered ? 'text-center' : ''
+            } ${
               showFramedPhoto ? 'text-base sm:text-lg' : 'text-lg sm:text-[21px]'
             } leading-tight pb-1.5 shrink-0`}
             style={{ color: colors.text }}
@@ -636,15 +640,21 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
 
         {/* Ruled Notes area spanning full remaining height down to the signature line */}
         <div
-          className="relative flex-1 min-h-0 w-full overflow-hidden"
-          style={{
-            backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent ${lineHeightPx - 1}px, ${noteLineColor} ${lineHeightPx - 1}px, ${noteLineColor} ${lineHeightPx}px)`,
-            backgroundSize: `100% ${lineHeightPx}px`,
-            backgroundPosition: '0 0',
-          }}
+          className={`relative flex-1 min-h-0 w-full overflow-hidden flex flex-col ${
+            isCentered ? 'justify-center' : 'justify-start'
+          }`}
+          style={
+            showLines
+              ? {
+                  backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent ${lineHeightPx - 1}px, ${noteLineColor} ${lineHeightPx - 1}px, ${noteLineColor} ${lineHeightPx}px)`,
+                  backgroundSize: `100% ${lineHeightPx}px`,
+                  backgroundPosition: '0 0',
+                }
+              : undefined
+          }
         >
-          {/* Classic subtle vertical margin rule on the Notebook theme */}
-          {page.theme === 'notebook' && (
+          {/* Classic subtle vertical margin rule on the Notebook theme (top-to-bottom mode) */}
+          {page.theme === 'notebook' && showLines && !isCentered && (
             <div
               className="pointer-events-none absolute inset-y-0 left-3.5 w-px"
               style={{ backgroundColor: 'rgba(210, 96, 90, 0.34)' }}
@@ -654,8 +664,10 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
 
           {bodyChunk ? (
             <p
-              className={`${meta.fontClass} whitespace-pre-wrap h-full overflow-hidden ${
-                page.theme === 'notebook' ? 'pl-6' : ''
+              className={`${meta.fontClass} whitespace-pre-wrap overflow-hidden ${
+                isCentered ? 'text-center px-1' : 'h-full'
+              } ${
+                page.theme === 'notebook' && showLines && !isCentered ? 'pl-6' : ''
               } ${
                 showFramedPhoto ? 'text-[11px] sm:text-[11.5px]' : 'text-[12px] sm:text-[13px]'
               }`}
