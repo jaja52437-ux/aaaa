@@ -69,6 +69,8 @@ export interface PageCustomColors {
   border?: string;
 }
 
+export type PageTextAlign = 'top' | 'center';
+
 export interface PageConfig {
   id: number;
   theme: PageThemeId;
@@ -80,6 +82,8 @@ export interface PageConfig {
   imageFit: ImageFitMode;
   collageImages: string[];
   customColors?: PageCustomColors;
+  textAlign?: PageTextAlign;
+  showLines?: boolean;
 }
 
 export type BookmarkEdge = 'top' | 'left' | 'right';
