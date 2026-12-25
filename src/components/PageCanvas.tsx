@@ -168,6 +168,7 @@ function renderThemeBackdrop(
           src={meta.defaultImage}
           alt=""
           aria-hidden="true"
+          decoding="async"
           referrerPolicy="no-referrer"
           className={`pointer-events-none absolute inset-0 w-full h-full object-cover opacity-30 ${
             themeId === 'pixel' ? 'pixelated' : ''
@@ -466,6 +467,7 @@ export function PageCanvas({ sheet, side, layout }: PageCanvasProps) {
           <img
             src={singleSrc}
             alt={page.title || meta.label}
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             className={`h-full w-full object-cover ${page.theme === 'pixel' ? 'pixelated' : ''}`}
@@ -651,6 +653,7 @@ export function PageCanvas({ sheet, side, layout }: PageCanvasProps) {
             <img
               src={singleSrc}
               alt={page.title || meta.label}
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
               className={`w-full h-full object-cover ${page.theme === 'pixel' ? 'pixelated' : ''}`}
