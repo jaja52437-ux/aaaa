@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { COVER_PALETTES, PAGE_THEMES } from '../data/themes';
 import type { BookmarkConfig, BookState } from '../types/book';
+import type { BookLayout } from '../utils/layout';
 import type { RenderedSheet } from '../utils/paginate';
 import { Bookmark } from './Bookmark';
 import { LloydsLogo } from './LloydsLogo';
@@ -12,6 +13,7 @@ interface BookSceneProps {
   currentStep: number;
   maxStep: number;
   isMobile: boolean;
+  layout: BookLayout;
   onStepChange: (nextStep: number) => void;
 }
 
@@ -87,6 +89,7 @@ export function BookScene({
   currentStep,
   maxStep,
   isMobile,
+  layout,
   onStepChange,
 }: BookSceneProps) {
   const palette = COVER_PALETTES[book.coverColor];
@@ -431,8 +434,8 @@ export function BookScene({
           ref={bookRectRef}
           className="relative animate-book-drift"
           style={{
-            width: 'min(76vw, 310px)',
-            aspectRatio: '3 / 4.05',
+            width: `${layout.width}px`,
+            height: `${layout.height}px`,
             transformStyle: 'preserve-3d',
           }}
         >
@@ -550,7 +553,7 @@ export function BookScene({
                   ) : idx === totalMobileCards - 1 ? (
                     renderBackCover()
                   ) : (
-                    <PageCanvas sheet={sheets[idx - 1]} side="right" />
+                    <PageCanvas sheet={sheets[idx - 1]} side="right" layout={layout} />
                   )}
 
                   {idx > 0 && idx < totalMobileCards - 1 && (
@@ -576,6 +579,7 @@ export function BookScene({
                         config={bm.config}
                         palette={palette}
                         label={bm.label}
+                        compact
                         interactive={!isPast}
                         onSelect={() => onStepChange(bm.targetStep)}
                       />
@@ -602,12 +606,12 @@ export function BookScene({
       front: isFirst
         ? renderFrontCover()
         : frontSheet
-        ? <PageCanvas sheet={frontSheet} side="right" />
+        ? <PageCanvas sheet={frontSheet} side="right" layout={layout} />
         : renderEndpaper(),
       back: isLast
         ? renderBackCover()
         : backSheet
-        ? <PageCanvas sheet={backSheet} side="left" />
+        ? <PageCanvas sheet={backSheet} side="left" layout={layout} />
         : renderEndpaper(),
       isFrontCover: isFirst,
       isBackCover: isLast,
@@ -653,8 +657,8 @@ export function BookScene({
       <div
         className={`relative ${isOpen ? 'animate-book-drift-open' : 'animate-book-drift'}`}
         style={{
-          width: 'clamp(640px, 70vw, 880px)',
-          height: 'clamp(430px, 67vh, 575px)',
+          width: `${layout.width}px`,
+          height: `${layout.height}px`,
           transformStyle: 'preserve-3d',
         }}
       >
