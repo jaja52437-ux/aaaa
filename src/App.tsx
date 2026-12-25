@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
 import { BookScene } from './components/BookScene';
 import { CustomizeDrawer } from './components/CustomizeDrawer';
 import { DevAuthModal } from './components/DevAuthModal';
@@ -137,6 +137,7 @@ export default function App() {
   );
   const isNarrowViewport = bookLayout.isNarrowViewport;
   const [currentStep, setCurrentStep] = useState<number>(0);
+  const [zoom, setZoom] = useState<number>(1);
 
   // Developer session token held strictly in memory (never stored in localStorage/sessionStorage)
   const [devToken, setDevToken] = useState<string | null>(null);
@@ -484,6 +485,8 @@ export default function App() {
             currentStep={currentStep}
             maxStep={maxStep}
             layout={bookLayout}
+            zoom={zoom}
+            onZoomChange={setZoom}
             onStepChange={handleStepChange}
           />
         </div>
@@ -570,6 +573,21 @@ export default function App() {
           className={`flex md:hidden shrink-0 w-9 h-9 rounded-full border backdrop-blur-md items-center justify-center transition-all shadow-sm cursor-pointer disabled:opacity-25 disabled:cursor-default ${uiButtonBase}`}
         >
           <ChevronRight className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          aria-label={zoom > 1.05 ? 'Zoom out' : 'Zoom in'}
+          onClick={() => setZoom((z) => (z > 1.05 ? 1 : 2))}
+          className={`${
+            zoom > 1.05 ? 'flex' : 'flex md:hidden'
+          } shrink-0 w-9 h-9 rounded-full border backdrop-blur-md items-center justify-center transition-all shadow-sm cursor-pointer ${uiButtonBase}`}
+        >
+          {zoom > 1.05 ? (
+            <ZoomOut className="w-4 h-4" />
+          ) : (
+            <ZoomIn className="w-4 h-4" />
+          )}
         </button>
       </div>
 
