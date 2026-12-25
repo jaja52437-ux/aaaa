@@ -161,7 +161,7 @@ export function CustomizeDrawer({
 
       <aside
         aria-label="Customize book"
-        className={`fixed top-0 right-0 bottom-0 z-50 w-full max-w-[348px] flex flex-col bg-[#FAF8F4]/96 backdrop-blur-xl text-[#1D1B18] border-l border-black/10 shadow-2xl transition-transform duration-300 ease-out ${
+        className={`fixed top-0 right-0 h-[100dvh] z-50 w-full max-w-[348px] flex flex-col bg-[#FAF8F4]/96 backdrop-blur-xl text-[#1D1B18] border-l border-black/10 shadow-2xl transition-transform duration-300 ease-out ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -956,7 +956,7 @@ export function CustomizeDrawer({
         </div>
 
         {/* Footer actions */}
-        <div className="px-5 py-3.5 border-t border-black/8 space-y-2">
+        <div className="px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-black/8 space-y-2">
           {saveError && (
             <div className="text-[11px] font-medium text-red-700 truncate">{saveError}</div>
           )}
