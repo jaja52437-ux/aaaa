@@ -32,23 +32,23 @@ function estimateMaxUnits(
   const isMono = fontClass === 'font-mono';
   const charsPerLine = isMobile
     ? isMono
-      ? 29
-      : 36
+      ? 31
+      : 40
     : isMono
-    ? 37
-    : 45;
+    ? 40
+    : 52;
 
   if (kind === 'first-framed') {
-    return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 4 : 5 };
+    return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 5 : 8 };
   }
   if (kind === 'first-full') {
-    return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 3 : 4 };
+    return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 4 : 5 };
   }
   if (kind === 'first-letter') {
-    return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 9 : 11 };
+    return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 11 : 16 };
   }
-  // Pure continuation sheet has no title/photo so it holds more lines comfortably
-  return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 12 : 14 };
+  // Pure continuation sheet fills the full vertical ruled page from top to bottom
+  return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 13 : 18 };
 }
 
 /**
