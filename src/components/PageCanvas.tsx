@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { PAGE_THEMES } from '../data/themes';
 import type { PageConfig } from '../types/book';
+import type { BookLayout } from '../utils/layout';
 import type { RenderedSheet } from '../utils/paginate';
 
 interface PageCanvasProps {
   sheet: RenderedSheet;
   side: 'left' | 'right';
+  layout?: BookLayout;
 }
 
 const SNOWFLAKES = [
@@ -426,7 +428,7 @@ function CollageGrid({
  * Renders a single physical sheet belonging to a logical page.
  * Multi-sheet overflowing letters share the exact same logical page number and theme.
  */
-export function PageCanvas({ sheet, side }: PageCanvasProps) {
+export function PageCanvas({ sheet, side, layout }: PageCanvasProps) {
   const { page, logicalPageId, partIndex, partCount, bodyChunk, isFirstPart, isLastPart } = sheet;
   const meta = PAGE_THEMES[page.theme];
   const colors = resolvePageColors(page);
@@ -514,8 +516,14 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
   if (isFirstPart && page.mediaMode === 'collage' && page.collageImages.length > 0) {
     return (
       <div
-        className="relative h-full w-full overflow-hidden flex flex-col justify-between p-5 sm:p-6"
-        style={{ color: colors.text }}
+        className="relative h-full w-full overflow-hidden flex flex-col justify-between"
+        style={{
+          color: colors.text,
+          paddingLeft: layout ? layout.padX : 20,
+          paddingRight: layout ? layout.padX : 20,
+          paddingTop: layout ? layout.padY : 16,
+          paddingBottom: layout ? layout.padY : 16,
+        }}
       >
         {renderThemeBackdrop(page.theme, colors)}
 
@@ -572,7 +580,25 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
 
   // Standard themed Letter sheet — supports Top vs Center alignment and ruled Notes lines
   const showFramedPhoto = isFirstPart && page.mediaMode === 'single' && singleSrc && !imgFailed;
-  const lineHeightPx = showFramedPhoto ? 22 : 24;
+  const isMobileLayout = Boolean(layout?.isMobile);
+  const padX = layout ? layout.padX : 20;
+  const padY = layout ? layout.padY : 16;
+  const fontSizePx = layout
+    ? showFramedPhoto
+      ? layout.framedFontSize
+      : layout.fontSize
+    : showFramedPhoto
+    ? 11.5
+    : 13;
+  const lineHeightPx = layout
+    ? showFramedPhoto
+      ? layout.framedLineHeight
+      : layout.lineHeight
+    : showFramedPhoto
+    ? 22
+    : 24;
+  const notebookPadLeft = layout ? layout.notebookPadLeft : 24;
+  const framedPhotoMaxH = layout ? layout.framedPhotoMaxHeight : 175;
   const isCentered = page.textAlign === 'center';
   const showLines = page.showLines !== false;
   const noteLineColor =
@@ -584,8 +610,14 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
 
   return (
     <div
-      className="relative h-full w-full overflow-hidden flex flex-col justify-between px-5 sm:px-6 py-4 sm:py-5"
-      style={{ color: colors.text }}
+      className="relative h-full w-full overflow-hidden flex flex-col justify-between"
+      style={{
+        color: colors.text,
+        paddingLeft: padX,
+        paddingRight: padX,
+        paddingTop: padY,
+        paddingBottom: padY,
+      }}
     >
       {renderThemeBackdrop(page.theme, colors)}
 
@@ -607,8 +639,9 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
       <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-start pt-1.5 pb-1 overflow-hidden">
         {showFramedPhoto && (
           <div
-            className="w-full h-[38%] max-h-[175px] shrink-0 overflow-hidden rounded-[2px] mb-2"
+            className="w-full h-[36%] shrink-0 overflow-hidden rounded-[2px] mb-2"
             style={{
+              maxHeight: `${framedPhotoMaxH}px`,
               border: `1px solid ${colors.border}`,
               boxShadow: meta.isDark
                 ? '0 8px 20px rgba(0,0,0,0.4)'
@@ -629,10 +662,17 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
           <h2
             className={`${meta.headingClass} ${
               isCentered ? 'text-center' : ''
-            } ${
-              showFramedPhoto ? 'text-base sm:text-lg' : 'text-lg sm:text-[21px]'
-            } leading-tight pb-1.5 shrink-0`}
-            style={{ color: colors.text }}
+            } leading-tight pb-1.5 shrink-0 break-words line-clamp-2`}
+            style={{
+              color: colors.text,
+              fontSize: showFramedPhoto
+                ? isMobileLayout
+                  ? 16
+                  : 18
+                : isMobileLayout
+                ? 18
+                : 21,
+            }}
           >
             {page.title}
           </h2>
@@ -656,24 +696,28 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
           {/* Classic subtle vertical margin rule on the Notebook theme (top-to-bottom mode) */}
           {page.theme === 'notebook' && showLines && !isCentered && (
             <div
-              className="pointer-events-none absolute inset-y-0 left-3.5 w-px"
-              style={{ backgroundColor: 'rgba(210, 96, 90, 0.34)' }}
+              className="pointer-events-none absolute inset-y-0 w-px"
+              style={{
+                left: Math.max(8, notebookPadLeft - 10),
+                backgroundColor: 'rgba(210, 96, 90, 0.34)',
+              }}
               aria-hidden="true"
             />
           )}
 
           {bodyChunk ? (
             <p
-              className={`${meta.fontClass} whitespace-pre-wrap overflow-hidden ${
+              className={`${meta.fontClass} whitespace-pre-wrap break-words overflow-hidden ${
                 isCentered ? 'text-center px-1' : 'h-full'
-              } ${
-                page.theme === 'notebook' && showLines && !isCentered ? 'pl-6' : ''
-              } ${
-                showFramedPhoto ? 'text-[11px] sm:text-[11.5px]' : 'text-[12px] sm:text-[13px]'
               }`}
               style={{
                 color: colors.text,
+                fontSize: `${fontSizePx}px`,
                 lineHeight: `${lineHeightPx}px`,
+                paddingLeft:
+                  page.theme === 'notebook' && showLines && !isCentered
+                    ? `${notebookPadLeft}px`
+                    : undefined,
                 opacity: 0.96,
               }}
             >
