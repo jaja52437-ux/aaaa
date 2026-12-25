@@ -80,8 +80,12 @@ function normalizeBook(input: Partial<BookState> | null): BookState {
         : 5,
     position:
       typeof raw.position === 'number'
-        ? Math.min(84, Math.max(16, raw.position))
+        ? Math.min(92, Math.max(8, raw.position))
         : 74,
+    offset:
+      typeof raw.offset === 'number' && Number.isFinite(raw.offset)
+        ? Math.min(88, Math.max(-88, Math.round(raw.offset)))
+        : 0,
     pageId:
       typeof raw.pageId === 'number'
         ? Math.min(pages.length, Math.max(0, Math.round(raw.pageId)))
@@ -340,6 +344,7 @@ export default function App() {
             outlineEnabled: true,
             outlineWidth: 5,
             position: 74,
+            offset: 0,
             pageId,
             edge: defaultEdge,
             ...patch,
