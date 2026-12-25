@@ -20,6 +20,7 @@ import type {
   TableSurfaceId,
 } from './types/book';
 import { fetchGlobalBook, resetGlobalBook, saveGlobalBook } from './utils/api';
+import { computeBookLayout } from './utils/layout';
 import { buildRenderedSheets } from './utils/paginate';
 
 function normalizeBook(input: Partial<BookState> | null): BookState {
@@ -126,9 +127,15 @@ function normalizeBook(input: Partial<BookState> | null): BookState {
 
 export default function App() {
   const [book, setBook] = useState<BookState>(DEFAULT_BOOK_STATE);
-  const [isMobile, setIsMobile] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  const [viewport, setViewport] = useState<{ w: number; h: number }>(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 820,
+  }));
+  const bookLayout = useMemo(
+    () => computeBookLayout(viewport.w, viewport.h),
+    [viewport.w, viewport.h]
   );
+  const isMobile = bookLayout.isMobile;
   const [currentStep, setCurrentStep] = useState<number>(0);
 
   // Developer session token held strictly in memory (never stored in localStorage/sessionStorage)
@@ -141,10 +148,10 @@ export default function App() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dirty, setDirty] = useState<boolean>(false);
 
-  // Paginate logical pages into physical sheets automatically whenever text overflows
+  // Paginate logical pages into physical sheets matched to the real page dimensions
   const sheets = useMemo(
-    () => buildRenderedSheets(book.pages, isMobile),
-    [book.pages, isMobile]
+    () => buildRenderedSheets(book.pages, bookLayout),
+    [book.pages, bookLayout]
   );
 
   const totalDesktopLeaves = useMemo(
@@ -198,22 +205,27 @@ export default function App() {
 
   useEffect(() => {
     const onResize = () => {
-      const mobile = window.innerWidth < 768;
-      setIsMobile((prev) => {
-        if (prev === mobile) return prev;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      setViewport({ w, h });
+      const nextMobile = w < 768;
+      if (nextMobile !== isMobile) {
         setCurrentStep((step) => {
           if (step === 0) return 0;
-          if (mobile) {
+          if (nextMobile) {
             return Math.min(sheets.length + 1, step * 2 - 1);
           }
           return Math.ceil(step / 2);
         });
-        return mobile;
-      });
+      }
     };
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [sheets.length]);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, [isMobile, sheets.length]);
 
   const handleStepChange = useCallback(
     (next: number) => {
@@ -281,7 +293,7 @@ export default function App() {
     const nextId = book.pages.length + 1;
     const nextTheme = THEME_ORDER[(nextId - 1) % THEME_ORDER.length];
     const nextPages = [...book.pages, createBlankPage(nextId, nextTheme)];
-    const nextSheets = buildRenderedSheets(nextPages, isMobile);
+    const nextSheets = buildRenderedSheets(nextPages, bookLayout);
     mutateBook((prev) => ({
       ...prev,
       pages: nextPages,
@@ -422,10 +434,10 @@ export default function App() {
     ? 'bg-white/12 text-white border-white/18 hover:bg-white/22'
     : 'bg-[#FAF8F4]/78 text-[#1E1A16] border-black/10 hover:bg-[#FAF8F4]';
 
-  const useCompactProgress = maxStep > 10;
+  const useCompactProgress = isMobile ? maxStep > 6 : maxStep > 10;
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden flex flex-col">
+    <main className="relative h-[100dvh] w-screen overflow-hidden flex flex-col">
       {/* Studio tabletop backdrop */}
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
         {book.tableSurface === 'oak' && !tableImgError ? (
@@ -471,13 +483,13 @@ export default function App() {
       {/* Developer Options / Customize open exclusively via Ctrl+Shift+Alt+D */}
 
       {/* Centered Book Stage */}
-      <div className="relative flex-1 min-h-0 flex items-center justify-center px-3 sm:px-14">
+      <div className="relative flex-1 min-h-0 flex items-center justify-center px-2 sm:px-14 pt-6 sm:pt-4">
         <button
           type="button"
           aria-label="Previous page"
           onClick={() => handleStepChange(currentStep - 1)}
           disabled={currentStep === 0}
-          className={`absolute left-3 sm:left-6 z-30 w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center transition-all shadow-sm cursor-pointer disabled:opacity-25 disabled:cursor-default ${uiButtonBase}`}
+          className={`hidden md:flex absolute left-5 z-30 w-11 h-11 rounded-full border backdrop-blur-md items-center justify-center transition-all shadow-sm cursor-pointer disabled:opacity-25 disabled:cursor-default ${uiButtonBase}`}
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
@@ -489,6 +501,7 @@ export default function App() {
             currentStep={currentStep}
             maxStep={maxStep}
             isMobile={isMobile}
+            layout={bookLayout}
             onStepChange={handleStepChange}
           />
         </div>
@@ -498,62 +511,84 @@ export default function App() {
           aria-label="Next page"
           onClick={() => handleStepChange(currentStep + 1)}
           disabled={currentStep === maxStep}
-          className={`absolute right-3 sm:right-6 z-30 w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center transition-all shadow-sm cursor-pointer disabled:opacity-25 disabled:cursor-default ${uiButtonBase}`}
+          className={`hidden md:flex absolute right-5 z-30 w-11 h-11 rounded-full border backdrop-blur-md items-center justify-center transition-all shadow-sm cursor-pointer disabled:opacity-25 disabled:cursor-default ${uiButtonBase}`}
         >
           <ChevronRight className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Minimal bottom pagination indicator */}
-      <div className="relative z-30 flex items-center justify-center gap-2 pb-6 pt-2">
-        {useCompactProgress ? (
-          <div className="flex items-center gap-3">
-            <div
-              className={`w-36 h-1 rounded-full overflow-hidden ${
-                isDarkTable ? 'bg-white/20' : 'bg-[#1E1A16]/18'
-              }`}
-            >
+      {/* Minimal bottom pagination indicator (with non-overlapping mobile arrows) */}
+      <div className="relative z-30 flex items-center justify-center gap-3 px-4 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          aria-label="Previous page"
+          onClick={() => handleStepChange(currentStep - 1)}
+          disabled={currentStep === 0}
+          className={`flex md:hidden shrink-0 w-9 h-9 rounded-full border backdrop-blur-md items-center justify-center transition-all shadow-sm cursor-pointer disabled:opacity-25 disabled:cursor-default ${uiButtonBase}`}
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+
+        <div className="flex items-center justify-center gap-2 min-w-0">
+          {useCompactProgress ? (
+            <div className="flex items-center gap-2.5">
               <div
-                className={`h-full transition-all duration-300 ${
-                  isDarkTable ? 'bg-white' : 'bg-[#1E1A16]'
+                className={`w-28 sm:w-36 h-1 rounded-full overflow-hidden ${
+                  isDarkTable ? 'bg-white/20' : 'bg-[#1E1A16]/18'
                 }`}
-                style={{ width: `${(currentStep / Math.max(1, maxStep)) * 100}%` }}
-              />
+              >
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    isDarkTable ? 'bg-white' : 'bg-[#1E1A16]'
+                  }`}
+                  style={{ width: `${(currentStep / Math.max(1, maxStep)) * 100}%` }}
+                />
+              </div>
+              <span
+                className={`font-mono text-[11px] tabular-nums whitespace-nowrap ${
+                  isDarkTable ? 'text-white/75' : 'text-[#1E1A16]/70'
+                }`}
+              >
+                {currentStep === 0
+                  ? 'Cover'
+                  : currentStep === maxStep
+                  ? 'Back'
+                  : `${currentStep}/${maxStep - 1}`}
+              </span>
             </div>
-            <span
-              className={`font-mono text-[11px] tabular-nums ${
-                isDarkTable ? 'text-white/75' : 'text-[#1E1A16]/70'
-              }`}
-            >
-              {currentStep === 0
-                ? 'Cover'
-                : currentStep === maxStep
-                ? 'Back'
-                : `${currentStep}/${maxStep - 1}`}
-            </span>
-          </div>
-        ) : (
-          Array.from({ length: maxStep + 1 }).map((_, step) => {
-            const active = step === currentStep;
-            return (
-              <button
-                key={step}
-                type="button"
-                aria-label={step === 0 ? 'Cover' : step === maxStep ? 'Back' : `Spread ${step}`}
-                onClick={() => handleStepChange(step)}
-                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                  active
-                    ? isDarkTable
-                      ? 'w-7 bg-white'
-                      : 'w-7 bg-[#1E1A16]'
-                    : isDarkTable
-                    ? 'w-1.5 bg-white/35 hover:bg-white/60'
-                    : 'w-1.5 bg-[#1E1A16]/28 hover:bg-[#1E1A16]/55'
-                }`}
-              />
-            );
-          })
-        )}
+          ) : (
+            Array.from({ length: maxStep + 1 }).map((_, step) => {
+              const active = step === currentStep;
+              return (
+                <button
+                  key={step}
+                  type="button"
+                  aria-label={step === 0 ? 'Cover' : step === maxStep ? 'Back' : `Spread ${step}`}
+                  onClick={() => handleStepChange(step)}
+                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                    active
+                      ? isDarkTable
+                        ? 'w-7 bg-white'
+                        : 'w-7 bg-[#1E1A16]'
+                      : isDarkTable
+                      ? 'w-1.5 bg-white/35 hover:bg-white/60'
+                      : 'w-1.5 bg-[#1E1A16]/28 hover:bg-[#1E1A16]/55'
+                  }`}
+                />
+              );
+            })
+          )}
+        </div>
+
+        <button
+          type="button"
+          aria-label="Next page"
+          onClick={() => handleStepChange(currentStep + 1)}
+          disabled={currentStep === maxStep}
+          className={`flex md:hidden shrink-0 w-9 h-9 rounded-full border backdrop-blur-md items-center justify-center transition-all shadow-sm cursor-pointer disabled:opacity-25 disabled:cursor-default ${uiButtonBase}`}
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Developer Passcode Modal (Ctrl+Shift+Alt+D) */}
