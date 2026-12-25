@@ -25,17 +25,17 @@ export function LloydsLogo({
   const displaySubtitle = subtitle.trim();
   const titleFontSize =
     displayTitle.length > 18
-      ? 'clamp(1.45rem, 3vw, 2.05rem)'
+      ? 'clamp(1.25rem, 3vw, 2.05rem)'
       : displayTitle.length > 12
-      ? 'clamp(1.85rem, 3.8vw, 2.65rem)'
-      : 'clamp(2.4rem, 5vw, 3.6rem)';
+      ? 'clamp(1.55rem, 3.8vw, 2.65rem)'
+      : 'clamp(1.95rem, 5vw, 3.6rem)';
 
   if (variant === 'back') {
     return (
-      <div className="flex flex-col items-center gap-2 select-none px-8 text-center">
+      <div className="flex flex-col items-center gap-2 select-none px-6 sm:px-8 text-center">
         {displayTitle && (
           <span
-            className="text-sm font-bold tracking-[0.22em] uppercase animate-foil-sheen break-words max-w-full"
+            className="text-xs sm:text-sm font-bold tracking-[0.22em] uppercase animate-foil-sheen break-words max-w-full"
             style={{
               backgroundImage: foilGradient,
               WebkitBackgroundClip: 'text',
@@ -52,17 +52,17 @@ export function LloydsLogo({
   }
 
   return (
-    <div className="relative flex flex-col items-center justify-center text-center select-none w-full px-6">
+    <div className="relative flex flex-col items-center justify-center text-center select-none w-full pl-9 pr-5 sm:px-6">
       {/* Minimal top hairline (no logo) */}
       <div
-        className="mb-6 w-20 h-px opacity-75"
+        className="mb-4 sm:mb-6 w-16 sm:w-20 h-px opacity-75"
         style={{
           background: `linear-gradient(90deg, transparent, ${palette.foilBright}88, transparent)`,
         }}
       />
 
       {/* Main stacked foil wordmark */}
-      <div className="relative flex flex-col items-center leading-[0.9] max-w-full">
+      <div className="relative flex flex-col items-center leading-[0.94] max-w-full">
         {displayTitle && (
           <div className="relative max-w-full">
             {/* Deep deboss base layer for physical tactile depth */}
@@ -97,11 +97,11 @@ export function LloydsLogo({
         )}
 
         {displaySubtitle && (
-          <div className="relative mt-2.5 flex items-center justify-center max-w-full">
+          <div className="relative mt-2 sm:mt-2.5 flex items-center justify-center max-w-full">
             <span
               className="font-display font-semibold tracking-[0.14em] animate-foil-sheen break-words"
               style={{
-                fontSize: 'clamp(1.35rem, 2.8vw, 2.05rem)',
+                fontSize: 'clamp(1.15rem, 2.8vw, 2.05rem)',
                 backgroundImage: foilGradient,
                 WebkitBackgroundClip: 'text',
                 backgroundClip: 'text',
@@ -116,7 +116,7 @@ export function LloydsLogo({
       </div>
 
       {/* Sculpted geometric bottom hairline */}
-      <div className="mt-6 w-20 h-px opacity-75" style={{ background: `linear-gradient(90deg, transparent, ${palette.foilBright}88, transparent)` }} />
+      <div className="mt-4 sm:mt-6 w-16 sm:w-20 h-px opacity-75" style={{ background: `linear-gradient(90deg, transparent, ${palette.foilBright}88, transparent)` }} />
     </div>
   );
 }
