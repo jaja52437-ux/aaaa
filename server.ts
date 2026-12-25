@@ -106,6 +106,8 @@ function validateBookState(input: unknown) {
       imageFit: p.imageFit,
       collageImages,
       ...(Object.keys(customColors).length > 0 ? { customColors } : {}),
+      textAlign: p.textAlign === 'center' ? 'center' : 'top',
+      showLines: typeof p.showLines === 'boolean' ? p.showLines : true,
     });
   }
 
