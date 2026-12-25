@@ -1,0 +1,6 @@
+{
+  "name": "Lloyd's Book",
+  "description": "An interactive, customizable read-only keepsake book resting on a sunlit table with per-page themes, realistic 3D page turning, custom page photography, and die-cut outlined bookmarks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
