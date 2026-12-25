@@ -36,6 +36,12 @@ const VALID_THEMES = new Set([
   'blueprint',
   'riso',
   'chrome',
+  'notebook',
+  'sunset',
+  'sakura',
+  'matcha',
+  'lavender',
+  'vintage',
 ]);
 const VALID_FITS = new Set(['framed', 'full']);
 const VALID_MEDIA_MODES = new Set(['none', 'single', 'collage']);
@@ -104,6 +110,8 @@ function validateBookState(input) {
       imageFit: p.imageFit,
       collageImages,
       ...(Object.keys(customColors).length > 0 ? { customColors } : {}),
+      textAlign: p.textAlign === 'center' ? 'center' : 'top',
+      showLines: typeof p.showLines === 'boolean' ? p.showLines : true,
     });
   }
 
