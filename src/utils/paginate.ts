@@ -20,46 +20,63 @@ export interface RenderedSheet {
   isLastPart: boolean;
 }
 
+function charWidth(ch: string, isMono: boolean): number {
+  if (isMono) return 1;
+  if (ch === ' ' || ch === '\t') return 0.5;
+  if ('ilIjtfr.,:;!\'`|1'.includes(ch)) return 0.58;
+  if ('mwMWQGO'.includes(ch)) return 1.38;
+  if (ch >= 'A' && ch <= 'Z') return 1.15;
+  return 0.94;
+}
+
 /**
- * Estimates visual line cost of a text segment accounting for explicit newlines
- * and font character width (monospace is slightly wider than serif/sans).
+ * Estimates visual line capacity of a sheet accounting for font width,
+ * whether a title is present, and full-height ruled notes layout.
  */
 function estimateMaxUnits(
   fontClass: string,
   kind: 'first-letter' | 'first-framed' | 'first-full' | 'continuation',
+  hasTitle: boolean,
   isMobile: boolean
-): { maxCharsPerLine: number; maxLines: number } {
+): { maxWidth: number; maxLines: number; isMono: boolean } {
   const isMono = fontClass === 'font-mono';
-  const charsPerLine = isMobile
+  // Calibrated to the full ruled text area inside the page border
+  const maxWidth = isMobile
     ? isMono
       ? 31
-      : 40
+      : 38
     : isMono
-    ? 40
-    : 52;
+    ? 46
+    : 51.5;
 
   if (kind === 'first-framed') {
-    return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 5 : 8 };
+    return { maxWidth, maxLines: isMobile ? (hasTitle ? 5 : 6) : hasTitle ? 9 : 11, isMono };
   }
   if (kind === 'first-full') {
-    return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 4 : 5 };
+    return { maxWidth, maxLines: isMobile ? 4 : 5, isMono };
   }
   if (kind === 'first-letter') {
-    return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 11 : 16 };
+    // No title reclaims ~2 full extra lines so the page fills completely top to bottom
+    return {
+      maxWidth,
+      maxLines: isMobile ? (hasTitle ? 12 : 14) : hasTitle ? 18 : 20,
+      isMono,
+    };
   }
-  // Pure continuation sheet fills the full vertical ruled page from top to bottom
-  return { maxCharsPerLine: charsPerLine, maxLines: isMobile ? 13 : 18 };
+  // Pure continuation sheet has no title/photo so it fills every single ruled line
+  return { maxWidth, maxLines: isMobile ? 14 : 20, isMono };
 }
 
 /**
  * Takes a word-safe chunk from `text` starting at `startIndex` that fits cleanly
- * inside `(maxCharsPerLine, maxLines)` preserving paragraph breaks.
+ * inside `(maxWidth, maxLines)` preserving paragraph breaks.
  */
 function takeFittingChunk(
   text: string,
   startIndex: number,
-  maxCharsPerLine: number,
-  maxLines: number
+  maxWidth: number,
+  maxLines: number,
+  isMono: boolean
 ): { chunk: string; nextIndex: number } {
   let i = startIndex;
   // Skip leading whitespace at the start of a continuation sheet
@@ -74,6 +91,7 @@ function takeFittingChunk(
   let linesUsed = 1;
   let col = 0;
   let lastBreakIndex = -1;
+  let widthSinceBreak = 0;
 
   while (i < text.length) {
     const ch = text[i];
@@ -85,6 +103,7 @@ function takeFittingChunk(
 
     if (ch === '\n') {
       lastBreakIndex = i;
+      widthSinceBreak = 0;
       linesUsed += 1;
       col = 0;
       if (linesUsed > maxLines) {
@@ -97,12 +116,17 @@ function takeFittingChunk(
       continue;
     }
 
+    const w = charWidth(ch, isMono);
+
     if (ch === ' ' || ch === '\t') {
       lastBreakIndex = i;
+      widthSinceBreak = 0;
+    } else {
+      widthSinceBreak += w;
     }
 
-    col += 1;
-    if (col > maxCharsPerLine) {
+    col += w;
+    if (col > maxWidth) {
       // Line wraps: try to break cleanly at the previous word boundary
       linesUsed += 1;
       if (linesUsed > maxLines) {
@@ -118,11 +142,11 @@ function takeFittingChunk(
           nextIndex: i,
         };
       }
-      // Estimate characters carried onto the wrapped line
-      if (lastBreakIndex > chunkStart && i - lastBreakIndex < maxCharsPerLine) {
-        col = i - lastBreakIndex;
+      // Carry the current word's proportional width onto the wrapped line
+      if (lastBreakIndex > chunkStart && widthSinceBreak < maxWidth) {
+        col = widthSinceBreak;
       } else {
-        col = 1;
+        col = w;
       }
     }
 
@@ -143,6 +167,7 @@ export function paginateSinglePage(page: PageConfig, isMobile = false): Rendered
   const meta = PAGE_THEMES[page.theme];
   const rawBody = (page.body || '').replace(/\r\n/g, '\n');
   const trimmedBody = rawBody.trim();
+  const hasTitle = Boolean(page.title && page.title.trim().length > 0);
 
   // If no body text, always a single clean physical sheet
   if (!trimmedBody) {
@@ -162,7 +187,8 @@ export function paginateSinglePage(page: PageConfig, isMobile = false): Rendered
 
   // Collage mode: keep short caption under collage; push longer letter text onto continuation sheets
   if (page.mediaMode === 'collage' && page.collageImages.length > 0) {
-    const captionFit = takeFittingChunk(trimmedBody, 0, isMobile ? 32 : 42, 2);
+    const isMono = meta.fontClass === 'font-mono';
+    const captionFit = takeFittingChunk(trimmedBody, 0, isMobile ? 32 : 46, 2, isMono);
     if (captionFit.nextIndex >= trimmedBody.length) {
       return [
         {
@@ -181,14 +207,15 @@ export function paginateSinglePage(page: PageConfig, isMobile = false): Rendered
     // Collage fills sheet 1; full letter overflows cleanly onto sheet 2, 3...
     const chunks: string[] = [''];
     let idx = 0;
-    const contSpec = estimateMaxUnits(meta.fontClass, 'continuation', isMobile);
+    const contSpec = estimateMaxUnits(meta.fontClass, 'continuation', false, isMobile);
     let safety = 0;
     while (idx < trimmedBody.length && safety < 24) {
       const { chunk, nextIndex } = takeFittingChunk(
         trimmedBody,
         idx,
-        contSpec.maxCharsPerLine,
-        contSpec.maxLines
+        contSpec.maxWidth,
+        contSpec.maxLines,
+        contSpec.isMono
       );
       if (chunk) chunks.push(chunk);
       idx = nextIndex > idx ? nextIndex : trimmedBody.length;
@@ -214,8 +241,8 @@ export function paginateSinglePage(page: PageConfig, isMobile = false): Rendered
         : 'first-framed'
       : 'first-letter';
 
-  const firstSpec = estimateMaxUnits(meta.fontClass, firstKind, isMobile);
-  const contSpec = estimateMaxUnits(meta.fontClass, 'continuation', isMobile);
+  const firstSpec = estimateMaxUnits(meta.fontClass, firstKind, hasTitle, isMobile);
+  const contSpec = estimateMaxUnits(meta.fontClass, 'continuation', false, isMobile);
 
   const chunks: string[] = [];
   let idx = 0;
@@ -226,8 +253,9 @@ export function paginateSinglePage(page: PageConfig, isMobile = false): Rendered
     const { chunk, nextIndex } = takeFittingChunk(
       trimmedBody,
       idx,
-      spec.maxCharsPerLine,
-      spec.maxLines
+      spec.maxWidth,
+      spec.maxLines,
+      spec.isMono
     );
     chunks.push(chunk);
     idx = nextIndex > idx ? nextIndex : trimmedBody.length;
