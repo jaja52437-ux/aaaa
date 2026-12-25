@@ -295,7 +295,7 @@ export function CustomizeDrawer({
             </div>
 
             {/* Background theme selector */}
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 max-h-[172px] overflow-y-auto drawer-scroll pr-0.5">
               {THEME_ORDER.map((themeId: PageThemeId) => {
                 const theme = PAGE_THEMES[themeId];
                 const active = activePage.theme === themeId;
