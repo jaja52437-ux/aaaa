@@ -30,6 +30,12 @@ const VALID_THEMES = new Set([
   'blueprint',
   'riso',
   'chrome',
+  'notebook',
+  'sunset',
+  'sakura',
+  'matcha',
+  'lavender',
+  'vintage',
 ]);
 const VALID_FITS = new Set(['framed', 'full']);
 const VALID_MEDIA_MODES = new Set(['none', 'single', 'collage']);
