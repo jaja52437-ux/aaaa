@@ -93,7 +93,8 @@ export interface BookmarkConfig {
   outlineColor: string;
   outlineEnabled: boolean;
   outlineWidth: number; // 2..10 px
-  position: number; // 16..84 (% along the chosen edge)
+  position: number; // 8..92 (% along the chosen edge)
+  offset?: number; // -88..88 (% perpendicular to the chosen edge; 0 = default)
   pageId: number; // 0 = cover, 1..N = pinned to that specific page
   edge: BookmarkEdge;
   ribbonColor?: string;
