@@ -6,7 +6,13 @@ export type PageThemeId =
   | 'minimal'
   | 'blueprint'
   | 'riso'
-  | 'chrome';
+  | 'chrome'
+  | 'notebook'
+  | 'sunset'
+  | 'sakura'
+  | 'matcha'
+  | 'lavender'
+  | 'vintage';
 
 export type CoverColorId =
   | 'cobalt'
