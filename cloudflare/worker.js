@@ -131,12 +131,14 @@ function validateBookState(input) {
         ? bm.ribbonColor
         : undefined;
 
+    const offset = Number(bm.offset);
     return {
       image: bm.image || null,
       outlineColor,
       outlineEnabled: typeof bm.outlineEnabled === 'boolean' ? bm.outlineEnabled : true,
       outlineWidth: Number.isFinite(outlineWidth) ? Math.min(10, Math.max(2, outlineWidth)) : 5,
-      position: Math.min(84, Math.max(16, Math.round(position))),
+      position: Math.min(92, Math.max(8, Math.round(position))),
+      offset: Number.isFinite(offset) ? Math.min(88, Math.max(-88, Math.round(offset))) : 0,
       pageId: Number.isFinite(pageId)
         ? Math.min(pages.length, Math.max(0, Math.round(pageId)))
         : 1,
