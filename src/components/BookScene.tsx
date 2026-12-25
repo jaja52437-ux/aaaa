@@ -22,22 +22,13 @@ const PAGE_TURN_EASING = 'cubic-bezier(0.645, 0.045, 0.355, 1)';
 const PAGE_TURN_TRANSITION = `transform ${PAGE_TURN_DURATION_MS}ms ${PAGE_TURN_EASING}`;
 
 /**
- * Returns the opening and closing physical sheet indices for a logical page.
- * A multi-sheet logical page (even 24 sheets!) shows its full bookmark ONLY on
- * its first sheet and its final sheet; all other pages leave a crisp white outline.
+ * Returns the opening physical sheet index for a logical page so each
+ * logical page displays strictly one bookmark even across overflow sheets.
  */
-function getBookmarkSheetIndices(
-  pageId: number,
-  sheets: RenderedSheet[]
-): { firstIdx: number; lastIdx: number } {
-  if (pageId <= 0) return { firstIdx: -1, lastIdx: -1 };
+function getBookmarkFirstSheetIndex(pageId: number, sheets: RenderedSheet[]): number {
+  if (pageId <= 0) return -1;
   const firstIdx = sheets.findIndex((s) => s.logicalPageId === pageId && s.isFirstPart);
-  if (firstIdx < 0) return { firstIdx: 0, lastIdx: 0 };
-  let lastIdx = firstIdx;
-  while (lastIdx + 1 < sheets.length && sheets[lastIdx + 1].logicalPageId === pageId) {
-    lastIdx++;
-  }
-  return { firstIdx, lastIdx };
+  return firstIdx < 0 ? 0 : firstIdx;
 }
 
 function physicalSheetToLeaf(sheetIdx: number): { leafIndex: number; side: 'front' | 'back' } {
@@ -267,12 +258,15 @@ export function BookScene({
       else map.set(leafIdx, [entry]);
     };
 
+    const seenPages = new Set<number>();
     for (const bm of allBookmarks) {
+      if (seenPages.has(bm.pageId)) continue;
+      seenPages.add(bm.pageId);
       if (bm.pageId === 0) {
         push(front, 0, { config: bm, targetStep: 0, label: 'Go to Cover' });
         continue;
       }
-      const { firstIdx, lastIdx } = getBookmarkSheetIndices(bm.pageId, sheets);
+      const firstIdx = getBookmarkFirstSheetIndex(bm.pageId, sheets);
       const firstLoc = physicalSheetToLeaf(firstIdx);
       const firstStep = Math.min(
         maxStep,
@@ -283,23 +277,6 @@ export function BookScene({
         targetStep: firstStep,
         label: `Go to Page ${bm.pageId}`,
       });
-
-      if (lastIdx !== firstIdx) {
-        const firstSpread = Math.ceil((firstIdx + 1) / 2);
-        const lastSpread = Math.ceil((lastIdx + 1) / 2);
-        if (firstSpread !== lastSpread) {
-          const lastLoc = physicalSheetToLeaf(lastIdx);
-          const lastStep = Math.min(
-            maxStep,
-            Math.max(0, lastLoc.side === 'front' ? lastLoc.leafIndex : lastLoc.leafIndex + 1)
-          );
-          push(lastLoc.side === 'front' ? front : back, lastLoc.leafIndex, {
-            config: bm,
-            targetStep: lastStep,
-            label: `Go to Page ${bm.pageId} (end)`,
-          });
-        }
-      }
     }
 
     return { front, back };
@@ -314,24 +291,20 @@ export function BookScene({
       else map.set(cardIdx, [entry]);
     };
 
+    const seenPages = new Set<number>();
     for (const bm of allBookmarks) {
+      if (seenPages.has(bm.pageId)) continue;
+      seenPages.add(bm.pageId);
       if (bm.pageId === 0) {
         add(0, { config: bm, targetStep: 0, label: 'Go to Cover' });
         continue;
       }
-      const { firstIdx, lastIdx } = getBookmarkSheetIndices(bm.pageId, sheets);
+      const firstIdx = getBookmarkFirstSheetIndex(bm.pageId, sheets);
       add(firstIdx + 1, {
         config: bm,
         targetStep: Math.min(maxStep, firstIdx + 1),
         label: `Go to Page ${bm.pageId}`,
       });
-      if (lastIdx !== firstIdx) {
-        add(lastIdx + 1, {
-          config: bm,
-          targetStep: Math.min(maxStep, lastIdx + 1),
-          label: `Go to Page ${bm.pageId} (end)`,
-        });
-      }
     }
     return map;
   }, [allBookmarks, sheets, maxStep]);
