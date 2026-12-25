@@ -6,6 +6,7 @@ interface BookmarkProps {
   palette: CoverPalette;
   label?: string;
   interactive?: boolean;
+  compact?: boolean;
   onSelect?: () => void;
 }
 
@@ -20,11 +21,14 @@ export function Bookmark({
   palette,
   label,
   interactive = true,
+  compact = false,
   onSelect,
 }: BookmarkProps) {
   const uid = useId().replace(/:/g, '');
   const fullFilterId = `bookmark-full-${uid}`;
-  const pos = Math.min(84, Math.max(16, config.position));
+  const pos = Math.min(92, Math.max(8, config.position));
+  const rawOffset = typeof config.offset === 'number' && Number.isFinite(config.offset) ? config.offset : 0;
+  const offset = Math.min(88, Math.max(-88, rawOffset));
   const outlineWidth = Math.min(12, Math.max(1.5, config.outlineWidth || 5));
   const edge = config.edge === 'left' || config.edge === 'right' ? config.edge : 'top';
   const ribbonColor = config.ribbonColor || palette.ribbon;
@@ -33,22 +37,39 @@ export function Bookmark({
 
   const isTop = edge === 'top';
   const isLeft = edge === 'left';
+  const hasImage = Boolean(config.image);
+  const baseTop = hasImage ? (compact ? '-2.1rem' : '-3.25rem') : compact ? '-1.3rem' : '-1.75rem';
+  const baseSide = hasImage ? (compact ? '-1.85rem' : '-3.25rem') : compact ? '-1.35rem' : '-2rem';
 
   const anchorStyle: React.CSSProperties = isTop
-    ? { left: `${pos}%`, transform: 'translateX(-50%)' }
-    : { top: `${pos}%`, transform: 'translateY(-50%)' };
+    ? {
+        left: `${pos}%`,
+        top: `calc(${baseTop} + ${offset}%)`,
+        transform: 'translateX(-50%)',
+      }
+    : isLeft
+    ? {
+        top: `${pos}%`,
+        left: `calc(${baseSide} + ${offset}%)`,
+        transform: 'translateY(-50%)',
+      }
+    : {
+        top: `${pos}%`,
+        right: `calc(${baseSide} - ${offset}%)`,
+        transform: 'translateY(-50%)',
+      };
 
   const ribbonWrapperClass = isTop
-    ? 'pointer-events-none absolute -top-7 transition-[left] duration-300'
+    ? 'pointer-events-none absolute transition-[left,top] duration-150'
     : isLeft
-    ? 'pointer-events-none absolute -left-8 origin-right transition-[top] duration-300'
-    : 'pointer-events-none absolute -right-8 origin-left transition-[top] duration-300';
+    ? 'pointer-events-none absolute origin-right transition-[top,left] duration-150'
+    : 'pointer-events-none absolute origin-left transition-[top,right] duration-150';
 
   const imageWrapperClass = isTop
-    ? 'pointer-events-none absolute -top-12 sm:-top-14 transition-[left] duration-300'
+    ? 'pointer-events-none absolute transition-[left,top] duration-150'
     : isLeft
-    ? 'pointer-events-none absolute -left-12 sm:-left-14 origin-right transition-[top] duration-300'
-    : 'pointer-events-none absolute -right-12 sm:-right-14 origin-left transition-[top] duration-300';
+    ? 'pointer-events-none absolute origin-right transition-[top,left] duration-150'
+    : 'pointer-events-none absolute origin-left transition-[top,right] duration-150';
 
   const handlePointerStop = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!isClickable) return;
@@ -81,7 +102,9 @@ export function Bookmark({
             className={`${buttonClass} block origin-bottom animate-bookmark-sway`}
           >
             <div
-              className="relative w-6 h-20 transition-colors duration-300"
+              className={`relative transition-colors duration-300 ${
+                compact ? 'w-5 h-16' : 'w-6 h-20'
+              }`}
               style={{
                 background: `linear-gradient(90deg, ${ribbonColor}CC 0%, ${ribbonColor} 36%, rgba(255,244,212,0.42) 52%, ${ribbonColor} 76%, rgba(0,0,0,0.22) 100%)`,
                 clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)',
@@ -117,7 +140,9 @@ export function Bookmark({
           className={`${buttonClass} block`}
         >
           <div
-            className="relative w-16 h-6 transition-colors duration-300"
+            className={`relative transition-colors duration-300 ${
+              compact ? 'w-12 h-5' : 'w-16 h-6'
+            }`}
             style={{
               background: `linear-gradient(180deg, ${ribbonColor}CC 0%, ${ribbonColor} 36%, rgba(255,244,212,0.4) 52%, ${ribbonColor} 76%, rgba(0,0,0,0.22) 100%)`,
               clipPath: isLeft
@@ -215,7 +240,11 @@ export function Bookmark({
             alt=""
             draggable={false}
             referrerPolicy="no-referrer"
-            className="max-h-24 sm:max-h-28 max-w-[96px] sm:max-w-[112px] w-auto h-auto object-contain select-none"
+            className={`${
+              compact
+                ? 'max-h-[72px] max-w-[68px]'
+                : 'max-h-24 sm:max-h-28 max-w-[96px] sm:max-w-[112px]'
+            } w-auto h-auto object-contain select-none`}
             style={{
               filter: `url(#${fullFilterId})`,
             }}
