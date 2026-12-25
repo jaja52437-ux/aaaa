@@ -165,25 +165,6 @@
   animation: book-drift-open 11s ease-in-out infinite;
 }
 
-@keyframes book-drift-mobile {
-  0% {
-    transform: translate3d(0px, -2px, 0px) rotateX(8deg) rotateZ(-1.2deg) rotateY(-4deg);
-  }
-  50% {
-    transform: translate3d(0px, -6px, 8px) rotateX(6deg) rotateZ(0.8deg) rotateY(3.5deg);
-  }
-  100% {
-    transform: translate3d(0px, -2px, 0px) rotateX(8deg) rotateZ(-1.2deg) rotateY(-4deg);
-  }
-}
-
-@media (max-width: 767px) {
-  .animate-book-drift,
-  .animate-book-drift-open {
-    animation: book-drift-mobile 9.5s ease-in-out infinite;
-  }
-}
-
 .animate-shadow-drift {
   animation: shadow-drift 9.5s ease-in-out infinite;
 }
