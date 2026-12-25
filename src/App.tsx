@@ -135,7 +135,7 @@ export default function App() {
     () => computeBookLayout(viewport.w, viewport.h),
     [viewport.w, viewport.h]
   );
-  const isMobile = bookLayout.isMobile;
+  const isNarrowViewport = bookLayout.isNarrowViewport;
   const [currentStep, setCurrentStep] = useState<number>(0);
 
   // Developer session token held strictly in memory (never stored in localStorage/sessionStorage)
@@ -148,7 +148,7 @@ export default function App() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dirty, setDirty] = useState<boolean>(false);
 
-  // Paginate logical pages into physical sheets matched to the real page dimensions
+  // Paginate logical pages into physical sheets matching the canonical desktop spread
   const sheets = useMemo(
     () => buildRenderedSheets(book.pages, bookLayout),
     [book.pages, bookLayout]
@@ -158,7 +158,7 @@ export default function App() {
     () => Math.ceil(sheets.length / 2) + 1,
     [sheets.length]
   );
-  const maxStep = isMobile ? sheets.length + 1 : totalDesktopLeaves;
+  const maxStep = totalDesktopLeaves;
 
   const activePageSheetCount = useMemo(
     () => sheets.filter((s) => s.logicalPageId === selectedPageId).length,
@@ -172,10 +172,9 @@ export default function App() {
       );
       if (sheetIdx < 0) return;
       const physicalPageNum = sheetIdx + 1;
-      if (isMobile) setCurrentStep(physicalPageNum);
-      else setCurrentStep(Math.ceil(physicalPageNum / 2));
+      setCurrentStep(Math.ceil(physicalPageNum / 2));
     },
-    [isMobile, sheets]
+    [sheets]
   );
 
   useEffect(() => {
@@ -205,19 +204,7 @@ export default function App() {
 
   useEffect(() => {
     const onResize = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      setViewport({ w, h });
-      const nextMobile = w < 768;
-      if (nextMobile !== isMobile) {
-        setCurrentStep((step) => {
-          if (step === 0) return 0;
-          if (nextMobile) {
-            return Math.min(sheets.length + 1, step * 2 - 1);
-          }
-          return Math.ceil(step / 2);
-        });
-      }
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
     };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
@@ -225,24 +212,20 @@ export default function App() {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
     };
-  }, [isMobile, sheets.length]);
+  }, []);
 
   const handleStepChange = useCallback(
     (next: number) => {
       const clamped = Math.max(0, Math.min(maxStep, next));
       setCurrentStep(clamped);
-      if (isMobile) {
-        if (clamped >= 1 && clamped <= sheets.length) {
-          setSelectedPageId(sheets[clamped - 1].logicalPageId);
-        }
-      } else if (clamped >= 1 && clamped < totalDesktopLeaves) {
+      if (clamped >= 1 && clamped < totalDesktopLeaves) {
         const leftIdx = (clamped - 1) * 2;
         if (leftIdx < sheets.length) {
           setSelectedPageId(sheets[leftIdx].logicalPageId);
         }
       }
     },
-    [isMobile, maxStep, sheets, totalDesktopLeaves]
+    [maxStep, sheets, totalDesktopLeaves]
   );
 
   // Global keyboard shortcuts: Ctrl+Shift+Alt+D opens Developer Options, Arrows turn pages
@@ -434,7 +417,7 @@ export default function App() {
     ? 'bg-white/12 text-white border-white/18 hover:bg-white/22'
     : 'bg-[#FAF8F4]/78 text-[#1E1A16] border-black/10 hover:bg-[#FAF8F4]';
 
-  const useCompactProgress = isMobile ? maxStep > 6 : maxStep > 10;
+  const useCompactProgress = isNarrowViewport ? maxStep > 6 : maxStep > 10;
 
   return (
     <main className="relative h-[100dvh] w-screen overflow-hidden flex flex-col">
@@ -500,7 +483,6 @@ export default function App() {
             sheets={sheets}
             currentStep={currentStep}
             maxStep={maxStep}
-            isMobile={isMobile}
             layout={bookLayout}
             onStepChange={handleStepChange}
           />
