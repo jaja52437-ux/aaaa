@@ -13,6 +13,8 @@ interface BookSceneProps {
   currentStep: number;
   maxStep: number;
   layout: BookLayout;
+  zoom: number;
+  onZoomChange: (nextZoom: number) => void;
   onStepChange: (nextStep: number) => void;
 }
 
@@ -79,9 +81,19 @@ export function BookScene({
   currentStep,
   maxStep,
   layout,
+  zoom,
+  onZoomChange,
   onStepChange,
 }: BookSceneProps) {
   const palette = COVER_PALETTES[book.coverColor];
+  const isTouchDevice = useMemo(
+    () =>
+      layout.isNarrowViewport ||
+      (typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: coarse)').matches),
+    [layout.isNarrowViewport]
+  );
 
   // Dynamic leaf count follows the actual paginated physical sheets (including overflow sheets!)
   const totalLeaves = useMemo(
@@ -98,16 +110,54 @@ export function BookScene({
   const [turningLeaf, setTurningLeaf] = useState<number | null>(null);
   const [leftBlockVisible, setLeftBlockVisible] = useState(currentStep > 0);
   const [rightBlockVisible, setRightBlockVisible] = useState(currentStep < maxStep);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isInteractingZoom, setIsInteractingZoom] = useState(false);
+
   const prevStepRef = useRef(currentStep);
   const turnTimerRef = useRef<number | null>(null);
   const leftBlockTimerRef = useRef<number | null>(null);
   const rightBlockTimerRef = useRef<number | null>(null);
 
+  const activePointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pointerStartX = useRef<number | null>(null);
   const pointerStartY = useRef<number | null>(null);
   const pointerStartTime = useRef<number>(0);
   const activePointerId = useRef<number | null>(null);
+  const panStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const pinchRef = useRef<{
+    startDist: number;
+    startZoom: number;
+    startMidX: number;
+    startMidY: number;
+    startPanX: number;
+    startPanY: number;
+  } | null>(null);
+  const wasPinchingRef = useRef(false);
+  const lastTapRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 });
   const bookRectRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef(zoom);
+  const panRef = useRef(pan);
+  zoomRef.current = zoom;
+  panRef.current = pan;
+
+  const clampPan = (x: number, y: number, z: number) => {
+    if (z <= 1.02) return { x: 0, y: 0 };
+    const maxX = Math.max(40, layout.width * layout.scale * (z - 0.6) * 0.55);
+    const maxY = Math.max(40, layout.height * layout.scale * (z - 0.6) * 0.55);
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-maxY, Math.min(maxY, y)),
+    };
+  };
+
+  useEffect(() => {
+    if (zoom <= 1.02) {
+      setPan({ x: 0, y: 0 });
+    } else {
+      setPan((prev) => clampPan(prev.x, prev.y, zoom));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoom, layout.scale]);
 
   useEffect(() => {
     const prev = prevStepRef.current;
@@ -164,14 +214,93 @@ export function BookScene({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    pointerStartX.current = e.clientX;
-    pointerStartY.current = e.clientY;
-    pointerStartTime.current = performance.now();
-    activePointerId.current = e.pointerId;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore pointer capture issues on older mobile webviews
+    }
+
+    if (activePointersRef.current.size === 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchRef.current = {
+        startDist: Math.max(10, dist),
+        startZoom: zoomRef.current,
+        startMidX: (pts[0].x + pts[1].x) / 2,
+        startMidY: (pts[0].y + pts[1].y) / 2,
+        startPanX: panRef.current.x,
+        startPanY: panRef.current.y,
+      };
+      wasPinchingRef.current = true;
+      setIsInteractingZoom(true);
+      pointerStartX.current = null;
+      pointerStartY.current = null;
+      activePointerId.current = null;
+      return;
+    }
+
+    if (activePointersRef.current.size === 1) {
+      wasPinchingRef.current = false;
+      pointerStartX.current = e.clientX;
+      pointerStartY.current = e.clientY;
+      pointerStartTime.current = performance.now();
+      activePointerId.current = e.pointerId;
+      panStartRef.current = { ...panRef.current };
+      if (zoomRef.current > 1.04) setIsInteractingZoom(true);
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!activePointersRef.current.has(e.pointerId)) return;
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointersRef.current.size === 2 && pinchRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const nextZoom = Math.min(
+        3.2,
+        Math.max(1, pinchRef.current.startZoom * (dist / pinchRef.current.startDist))
+      );
+      onZoomChange(Math.round(nextZoom * 100) / 100);
+      setPan(
+        clampPan(
+          pinchRef.current.startPanX + (midX - pinchRef.current.startMidX),
+          pinchRef.current.startPanY + (midY - pinchRef.current.startMidY),
+          nextZoom
+        )
+      );
+      return;
+    }
+
+    if (
+      activePointersRef.current.size === 1 &&
+      activePointerId.current === e.pointerId &&
+      pointerStartX.current !== null &&
+      zoomRef.current > 1.04
+    ) {
+      const dx = e.clientX - pointerStartX.current;
+      const dy = e.clientY - (pointerStartY.current ?? e.clientY);
+      setPan(clampPan(panStartRef.current.x + dx, panStartRef.current.y + dy, zoomRef.current));
+    }
   };
 
   const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+
+    if (wasPinchingRef.current) {
+      if (activePointersRef.current.size === 0) {
+        wasPinchingRef.current = false;
+        setIsInteractingZoom(false);
+      }
+      return;
+    }
+
     if (pointerStartX.current === null || activePointerId.current !== e.pointerId) return;
     const dx = e.clientX - pointerStartX.current;
     const dy = e.clientY - (pointerStartY.current ?? e.clientY);
@@ -182,6 +311,23 @@ export function BookScene({
     pointerStartX.current = null;
     pointerStartY.current = null;
     activePointerId.current = null;
+    setIsInteractingZoom(false);
+
+    // While zoomed in, allow smooth panning and double-tap to zoom back out (no accidental page flips)
+    if (zoomRef.current > 1.04) {
+      if (dist < 10) {
+        const now = performance.now();
+        const prev = lastTapRef.current;
+        if (now - prev.time < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 44) {
+          onZoomChange(1);
+          setPan({ x: 0, y: 0 });
+          lastTapRef.current = { time: 0, x: 0, y: 0 };
+        } else {
+          lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
+        }
+      }
+      return;
+    }
 
     if (dist < 10) {
       const rect = bookRectRef.current?.getBoundingClientRect();
@@ -360,24 +506,44 @@ export function BookScene({
     />
   );
 
-  // Canonical double-sided hardcover spread scaled proportionally to match Phone and PC identically
+  // Canonical double-sided hardcover spread scaled proportionally to match Phone and PC identically.
+  // Virtualize buried page faces (keep solid tinted backing + all bookmarks mounted) so mobile loads fast.
   const leaves = Array.from({ length: totalLeaves }).map((_, leafIndex) => {
     const isFirst = leafIndex === 0;
     const isLast = leafIndex === totalLeaves - 1;
     const frontSheet = isFirst ? null : sheets[leafIndex * 2 - 1] ?? null;
     const backSheet = isLast ? null : sheets[leafIndex * 2] ?? null;
 
+    const showFront =
+      isFirst ||
+      leafIndex === currentStep ||
+      leafIndex === currentStep + 1 ||
+      leafIndex === turningLeaf;
+    const showBack =
+      isLast ||
+      leafIndex === currentStep - 1 ||
+      leafIndex === currentStep - 2 ||
+      leafIndex === turningLeaf;
+
+    const renderPlaceholder = (bg?: string) => (
+      <div className="h-full w-full" style={{ backgroundColor: bg ?? '#EFE9DC' }} />
+    );
+
     return {
       key: `leaf-${leafIndex}-${frontSheet?.key ?? 'f'}-${backSheet?.key ?? 'b'}`,
       front: isFirst
         ? renderFrontCover()
         : frontSheet
-        ? <PageCanvas sheet={frontSheet} side="right" layout={layout} />
+        ? showFront
+          ? <PageCanvas sheet={frontSheet} side="right" layout={layout} />
+          : renderPlaceholder(frontSheet.page.customColors?.bg ?? PAGE_THEMES[frontSheet.page.theme].swatchBg)
         : renderEndpaper(),
       back: isLast
         ? renderBackCover()
         : backSheet
-        ? <PageCanvas sheet={backSheet} side="left" layout={layout} />
+        ? showBack
+          ? <PageCanvas sheet={backSheet} side="left" layout={layout} />
+          : renderPlaceholder(backSheet.page.customColors?.bg ?? PAGE_THEMES[backSheet.page.theme].swatchBg)
         : renderEndpaper(),
       isFrontCover: isFirst,
       isBackCover: isLast,
@@ -413,26 +579,40 @@ export function BookScene({
   const leftTopZ = Math.max(0, currentStep - 1) * leafZStep;
   const rightTopZ = (totalLeaves - currentStep) * leafZStep;
 
+  const effectiveScale = layout.scale * zoom;
+  const disableIdleDrift = isTouchDevice || zoom > 1.04;
+
   return (
     <div
       onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
-      className="relative flex items-center justify-center w-full h-full touch-pan-y cursor-pointer"
+      className="relative flex items-center justify-center w-full h-full touch-none cursor-pointer overflow-hidden"
     >
-      {/* Proportional scale wrapper sits OUTSIDE .book-stage so 3D perspective & flips stay crisp */}
+      {/* Proportional scale + pinch-zoom wrapper sits OUTSIDE .book-stage so 3D flips stay crisp */}
       <div
         className="relative shrink-0 flex items-center justify-center"
         style={{
           width: `${layout.width}px`,
           height: `${layout.height}px`,
-          transform: layout.scale === 1 ? undefined : `scale(${layout.scale})`,
+          transform:
+            effectiveScale === 1 && pan.x === 0 && pan.y === 0
+              ? undefined
+              : `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${effectiveScale})`,
           transformOrigin: 'center center',
+          transition: isInteractingZoom ? 'none' : 'transform 180ms ease-out',
         }}
       >
         <div className="relative w-full h-full flex items-center justify-center book-stage">
           <div
-            className={`relative ${isOpen ? 'animate-book-drift-open' : 'animate-book-drift'}`}
+            className={`relative ${
+              disableIdleDrift
+                ? ''
+                : isOpen
+                ? 'animate-book-drift-open'
+                : 'animate-book-drift'
+            }`}
             style={{
               width: `${layout.width}px`,
               height: `${layout.height}px`,
@@ -456,14 +636,19 @@ export function BookScene({
             }}
           />
 
-          {/* Grounded realistic 3D contact shadow under the back board */}
+          {/* Grounded realistic 3D contact shadow (GPU-light gradient, no expensive blur filter) */}
           <div
-            className="pointer-events-none absolute top-[2%] bottom-[-3%] rounded-[14px] blur-2xl transition-all duration-700"
+            className="pointer-events-none absolute top-[2%] bottom-[-4%] rounded-[18px] transition-all duration-700"
             style={{
-              left: isClosedFront ? '50%' : '0%',
-              right: isClosedBack ? '50%' : '0%',
-              background: `rgba(14, 9, 5, ${Math.min(0.68, 0.44 + shadowDepth * 0.005)})`,
-              transform: `translateZ(${-shadowDepth - 14}px) translate3d(12px, ${20 + shadowDepth * 0.35}px, 0)`,
+              left: isClosedFront ? '48%' : '-2%',
+              right: isClosedBack ? '48%' : '-2%',
+              background: `radial-gradient(ellipse at center, rgba(14,9,5,${Math.min(
+                0.56,
+                0.34 + shadowDepth * 0.005
+              )}) 0%, rgba(14,9,5,0.18) 62%, transparent 82%)`,
+              transform: `translateZ(${-shadowDepth - 14}px) translate3d(10px, ${
+                18 + shadowDepth * 0.3
+              }px, 0)`,
             }}
           />
 
@@ -662,6 +847,7 @@ export function BookScene({
                         config={bm.config}
                         palette={palette}
                         label={bm.label}
+                        fastRender={isTouchDevice}
                         onSelect={() => onStepChange(bm.targetStep)}
                       />
                     ))}
@@ -700,6 +886,7 @@ export function BookScene({
                         config={bm.config}
                         palette={palette}
                         label={bm.label}
+                        fastRender={isTouchDevice}
                         onSelect={() => onStepChange(bm.targetStep)}
                       />
                     ))}
