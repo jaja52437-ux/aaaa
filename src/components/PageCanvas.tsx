@@ -25,6 +25,13 @@ const STARS = [
   { left: '84%', top: '84%', size: 2, delay: '0.9s' },
 ];
 
+const PETALS = [
+  { left: '14%', top: '10%', size: 6, delay: '0s', dur: '8.2s' },
+  { left: '36%', top: '6%', size: 5, delay: '2.1s', dur: '9.4s' },
+  { left: '62%', top: '14%', size: 6.5, delay: '0.8s', dur: '7.8s' },
+  { left: '82%', top: '8%', size: 5.5, delay: '3.4s', dur: '8.9s' },
+];
+
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
   if (clean.length !== 6) return `rgba(0,0,0,${alpha})`;
@@ -108,6 +115,48 @@ function renderThemeBackdrop(
               'linear-gradient(148deg, #F3F5F8 0%, #D9DEE7 48%, #ECEFF4 74%, #C7CFDC 100%)',
           }}
         />
+      ) : themeId === 'notebook' ? (
+        <div className="absolute inset-0 paper-grain" style={{ backgroundColor: '#FCF9F1' }} />
+      ) : themeId === 'sunset' ? (
+        <div
+          className="absolute inset-0 paper-grain"
+          style={{
+            background:
+              'linear-gradient(168deg, #FFF3E8 0%, #FBD9C5 52%, #F3BFA8 100%)',
+          }}
+        />
+      ) : themeId === 'sakura' ? (
+        <div
+          className="absolute inset-0 paper-grain"
+          style={{
+            background:
+              'linear-gradient(165deg, #FFF7F9 0%, #FCE5EC 58%, #F8D4DF 100%)',
+          }}
+        />
+      ) : themeId === 'matcha' ? (
+        <div
+          className="absolute inset-0 paper-grain"
+          style={{
+            background:
+              'linear-gradient(165deg, #F4F7EE 0%, #E7EFE0 60%, #DAE6CF 100%)',
+          }}
+        />
+      ) : themeId === 'lavender' ? (
+        <div
+          className="absolute inset-0 paper-grain"
+          style={{
+            background:
+              'linear-gradient(165deg, #F7F4FC 0%, #EAE2F6 60%, #DED4F0 100%)',
+          }}
+        />
+      ) : themeId === 'vintage' ? (
+        <div
+          className="absolute inset-0 paper-grain"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 45%, #F4E9D4 0%, #E7D6B6 72%, #D7C19A 100%)',
+          }}
+        />
       ) : (
         <div className="absolute inset-0 paper-grain" style={{ backgroundColor: '#FAF8F4' }} />
       )}
@@ -165,6 +214,24 @@ function renderThemeBackdrop(
         </div>
       )}
 
+      {themeId === 'sakura' && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          {PETALS.map((p, i) => (
+            <span
+              key={i}
+              className="absolute rounded-[50%_0_50%_50%] bg-[#E9A3B8]/65"
+              style={{
+                left: p.left,
+                top: p.top,
+                width: p.size,
+                height: p.size * 0.72,
+                animation: `snow-fall ${p.dur} linear ${p.delay} infinite`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
       {showBorder && (
         themeId === 'pixel' ? (
           <div
@@ -203,9 +270,20 @@ function renderThemeBackdrop(
             className="pointer-events-none absolute inset-3 border"
             style={{ borderColor: colors.hasCustomBorder ? colors.border : 'rgba(201,71,58,0.35)' }}
           />
+        ) : themeId === 'vintage' ? (
+          <>
+            <div
+              className="pointer-events-none absolute inset-2.5 sm:inset-3 border"
+              style={{ borderColor: colors.hasCustomBorder ? colors.border : 'rgba(122,82,48,0.48)' }}
+            />
+            <div
+              className="pointer-events-none absolute inset-3.5 sm:inset-4 border"
+              style={{ borderColor: colors.hasCustomBorder ? hexToRgba(colors.border, 0.36) : 'rgba(122,82,48,0.22)' }}
+            />
+          </>
         ) : (
           <div
-            className="pointer-events-none absolute inset-3"
+            className="pointer-events-none absolute inset-2.5 sm:inset-3"
             style={{ border: `1px solid ${colors.border}` }}
           />
         )
@@ -492,36 +570,42 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
     );
   }
 
-  // Standard themed Letter sheet (or continuation sheet of an overflowing logical page)
+  // Standard themed Letter sheet — full top-to-bottom ruled Notes layout inside the border
   const showFramedPhoto = isFirstPart && page.mediaMode === 'single' && singleSrc && !imgFailed;
+  const lineHeightPx = showFramedPhoto ? 22 : 24;
+  const noteLineColor =
+    page.theme === 'notebook'
+      ? 'rgba(91, 136, 189, 0.32)'
+      : meta.isDark
+      ? hexToRgba(colors.hasCustomBorder ? colors.border : meta.textColor, 0.16)
+      : hexToRgba(colors.hasCustomBorder ? colors.border : meta.accentColor, 0.22);
 
   return (
     <div
-      className="relative h-full w-full overflow-hidden flex flex-col justify-between p-6 sm:p-8"
+      className="relative h-full w-full overflow-hidden flex flex-col justify-between px-5 sm:px-6 py-4 sm:py-5"
       style={{ color: colors.text }}
     >
       {renderThemeBackdrop(page.theme, colors)}
 
       {/* Folio header with logical page number (+ part index if overflowed) */}
       <div
-        className={`relative z-10 flex items-center justify-between text-[10px] tracking-[0.2em] uppercase ${
+        className={`relative z-10 flex items-center justify-between pb-1.5 border-b text-[9.5px] tracking-[0.2em] uppercase shrink-0 ${
           side === 'left' ? 'flex-row' : 'flex-row-reverse'
         }`}
-        style={{ color: colors.accent }}
+        style={{
+          color: colors.accent,
+          borderColor: colors.border,
+        }}
       >
         <span className="truncate">{meta.label}</span>
         <span className="font-mono tabular-nums">{pageNumberLabel}</span>
       </div>
 
-      {/* Letter content */}
-      <div
-        className={`relative z-10 flex-1 min-h-0 flex flex-col ${
-          isFirstPart ? 'justify-center gap-3.5' : 'justify-start pt-3'
-        } my-3 overflow-hidden`}
-      >
+      {/* Full-height ruled Notes content filling top-to-bottom inside the border */}
+      <div className="relative z-10 flex-1 min-h-0 flex flex-col justify-start pt-2 pb-1 overflow-hidden">
         {showFramedPhoto && (
           <div
-            className="w-full h-[42%] max-h-[190px] shrink-0 overflow-hidden rounded-[2px]"
+            className="w-full h-[38%] max-h-[175px] shrink-0 overflow-hidden rounded-[2px] mb-2"
             style={{
               border: `1px solid ${colors.border}`,
               boxShadow: meta.isDark
@@ -539,47 +623,63 @@ export function PageCanvas({ sheet, side }: PageCanvasProps) {
           </div>
         )}
 
-        <div className="flex flex-col min-h-0 overflow-hidden">
-          {isFirstPart && page.title && (
-            <h2
-              className={`${meta.headingClass} ${
-                showFramedPhoto ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'
-              } leading-snug mb-2.5`}
-              style={{ color: colors.text, textWrap: 'balance' }}
-            >
-              {page.title}
-            </h2>
+        {isFirstPart && page.title && (
+          <h2
+            className={`${meta.headingClass} ${
+              showFramedPhoto ? 'text-base sm:text-lg' : 'text-lg sm:text-[21px]'
+            } leading-tight pb-1.5 shrink-0`}
+            style={{ color: colors.text }}
+          >
+            {page.title}
+          </h2>
+        )}
+
+        {/* Ruled Notes area spanning full remaining height down to the signature line */}
+        <div
+          className="relative flex-1 min-h-0 w-full overflow-hidden"
+          style={{
+            backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent ${lineHeightPx - 1}px, ${noteLineColor} ${lineHeightPx - 1}px, ${noteLineColor} ${lineHeightPx}px)`,
+            backgroundSize: `100% ${lineHeightPx}px`,
+            backgroundPosition: '0 0',
+          }}
+        >
+          {/* Classic subtle vertical margin rule on the Notebook theme */}
+          {page.theme === 'notebook' && (
+            <div
+              className="pointer-events-none absolute inset-y-0 left-3.5 w-px"
+              style={{ backgroundColor: 'rgba(210, 96, 90, 0.34)' }}
+              aria-hidden="true"
+            />
           )}
 
           {bodyChunk ? (
             <p
-              className={`${meta.fontClass} whitespace-pre-wrap ${
-                showFramedPhoto
-                  ? 'text-[11px] sm:text-[12px] leading-[1.64]'
-                  : 'text-[12.5px] sm:text-[13.5px] leading-[1.74]'
+              className={`${meta.fontClass} whitespace-pre-wrap h-full overflow-hidden ${
+                page.theme === 'notebook' ? 'pl-6' : ''
+              } ${
+                showFramedPhoto ? 'text-[11px] sm:text-[11.5px]' : 'text-[12px] sm:text-[13px]'
               }`}
-              style={{ color: colors.text, opacity: 0.95 }}
+              style={{
+                color: colors.text,
+                lineHeight: `${lineHeightPx}px`,
+                opacity: 0.96,
+              }}
             >
               {bodyChunk}
             </p>
-          ) : isFirstPart ? (
-            <div
-              className="h-px w-12 opacity-40"
-              style={{ backgroundColor: colors.accent }}
-            />
           ) : null}
         </div>
       </div>
 
       {/* Closing signature renders only on the final physical sheet of this logical page */}
       <div
-        className={`relative z-10 flex items-center pt-2 border-t min-h-[24px] ${
+        className={`relative z-10 flex items-center pt-1.5 border-t min-h-[22px] shrink-0 ${
           side === 'left' ? 'justify-start' : 'justify-end'
         }`}
         style={{ borderColor: colors.border }}
       >
         <span
-          className={`${meta.fontClass} text-[11px] italic tracking-wide truncate`}
+          className={`${meta.fontClass} text-[10.5px] italic tracking-wide truncate`}
           style={{ color: colors.muted }}
         >
           {isLastPart ? page.signature || '' : ''}
