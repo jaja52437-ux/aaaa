@@ -65,6 +65,8 @@ function normalizeBook(input: Partial<BookState> | null): BookState {
         ? p.collageImages.filter((s): s is string => typeof s === 'string').slice(0, 6)
         : [],
       ...(hasCustomColors ? { customColors } : {}),
+      textAlign: p.textAlign === 'center' ? 'center' : 'top',
+      showLines: typeof p.showLines === 'boolean' ? p.showLines : true,
     };
   });
 
