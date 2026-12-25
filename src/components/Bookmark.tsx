@@ -7,6 +7,7 @@ interface BookmarkProps {
   label?: string;
   interactive?: boolean;
   compact?: boolean;
+  fastRender?: boolean;
   onSelect?: () => void;
 }
 
@@ -22,6 +23,7 @@ export function Bookmark({
   label,
   interactive = true,
   compact = false,
+  fastRender = false,
   onSelect,
 }: BookmarkProps) {
   const uid = useId().replace(/:/g, '');
@@ -99,7 +101,9 @@ export function Bookmark({
             onPointerDown={handlePointerStop}
             onPointerUp={handlePointerStop}
             onClick={handleClick}
-            className={`${buttonClass} block origin-bottom animate-bookmark-sway`}
+            className={`${buttonClass} block origin-bottom ${
+              fastRender ? '' : 'animate-bookmark-sway'
+            }`}
           >
             <div
               className={`relative transition-colors duration-300 ${
@@ -168,62 +172,83 @@ export function Bookmark({
     );
   }
 
+  const cssStickerFilter = (() => {
+    const color = config.outlineColor || '#FFFFFF';
+    const w = Math.max(2, Math.round(outlineWidth * 0.82 * 10) / 10);
+    const d = Math.round(w * 0.72 * 10) / 10;
+    const shadow = `drop-shadow(${isLeft ? -2 : isTop ? 1.5 : 2}px ${isTop ? 3 : 2}px 4px rgba(13,10,6,0.34))`;
+    if (!config.outlineEnabled) return shadow;
+    return [
+      `drop-shadow(${w}px 0 0 ${color})`,
+      `drop-shadow(${-w}px 0 0 ${color})`,
+      `drop-shadow(0 ${w}px 0 ${color})`,
+      `drop-shadow(0 ${-w}px 0 ${color})`,
+      `drop-shadow(${d}px ${d}px 0 ${color})`,
+      `drop-shadow(${-d}px ${d}px 0 ${color})`,
+      `drop-shadow(${d}px ${-d}px 0 ${color})`,
+      `drop-shadow(${-d}px ${-d}px 0 ${color})`,
+      shadow,
+    ].join(' ');
+  })();
+
   return (
     <div className={imageWrapperClass} style={anchorStyle}>
-      <div className={isTop ? 'origin-bottom animate-bookmark-sway' : ''}>
-        <svg
-          className="absolute w-0 h-0 pointer-events-none overflow-hidden"
-          width="0"
-          height="0"
-          aria-hidden="true"
-        >
-          <defs>
-            <filter
-              id={fullFilterId}
-              x="-45%"
-              y="-45%"
-              width="190%"
-              height="190%"
-              colorInterpolationFilters="sRGB"
-            >
-              {config.outlineEnabled && (
-                <>
-                  <feMorphology
-                    in="SourceAlpha"
-                    result="dilated"
-                    operator="dilate"
-                    radius={outlineWidth}
-                  />
-                  <feGaussianBlur in="dilated" stdDeviation="0.55" result="softDilated" />
-                  <feComponentTransfer in="softDilated" result="crispDilated">
-                    <feFuncA type="linear" slope="2.8" intercept="-0.25" />
-                  </feComponentTransfer>
-                  <feFlood
-                    floodColor={config.outlineColor || '#FFFFFF'}
-                    result="outlineColor"
-                  />
-                  <feComposite
-                    in="outlineColor"
-                    in2="crispDilated"
-                    operator="in"
-                    result="outline"
-                  />
-                </>
-              )}
-              <feDropShadow
-                dx={isLeft ? -3 : isTop ? 2 : 3}
-                dy={isTop ? 5 : 3}
-                stdDeviation="4"
-                floodColor="#0D0A06"
-                floodOpacity="0.34"
-              />
-              <feMerge>
-                {config.outlineEnabled && <feMergeNode in="outline" />}
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-        </svg>
+      <div className={isTop && !fastRender ? 'origin-bottom animate-bookmark-sway' : ''}>
+        {!fastRender && (
+          <svg
+            className="absolute w-0 h-0 pointer-events-none overflow-hidden"
+            width="0"
+            height="0"
+            aria-hidden="true"
+          >
+            <defs>
+              <filter
+                id={fullFilterId}
+                x="-45%"
+                y="-45%"
+                width="190%"
+                height="190%"
+                colorInterpolationFilters="sRGB"
+              >
+                {config.outlineEnabled && (
+                  <>
+                    <feMorphology
+                      in="SourceAlpha"
+                      result="dilated"
+                      operator="dilate"
+                      radius={outlineWidth}
+                    />
+                    <feGaussianBlur in="dilated" stdDeviation="0.55" result="softDilated" />
+                    <feComponentTransfer in="softDilated" result="crispDilated">
+                      <feFuncA type="linear" slope="2.8" intercept="-0.25" />
+                    </feComponentTransfer>
+                    <feFlood
+                      floodColor={config.outlineColor || '#FFFFFF'}
+                      result="outlineColor"
+                    />
+                    <feComposite
+                      in="outlineColor"
+                      in2="crispDilated"
+                      operator="in"
+                      result="outline"
+                    />
+                  </>
+                )}
+                <feDropShadow
+                  dx={isLeft ? -3 : isTop ? 2 : 3}
+                  dy={isTop ? 5 : 3}
+                  stdDeviation="4"
+                  floodColor="#0D0A06"
+                  floodOpacity="0.34"
+                />
+                <feMerge>
+                  {config.outlineEnabled && <feMergeNode in="outline" />}
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+          </svg>
+        )}
 
         <button
           type="button"
@@ -239,6 +264,7 @@ export function Bookmark({
             src={config.image}
             alt=""
             draggable={false}
+            decoding="async"
             referrerPolicy="no-referrer"
             className={`${
               compact
@@ -246,7 +272,7 @@ export function Bookmark({
                 : 'max-h-24 sm:max-h-28 max-w-[96px] sm:max-w-[112px]'
             } w-auto h-auto object-contain select-none`}
             style={{
-              filter: `url(#${fullFilterId})`,
+              filter: fastRender ? cssStickerFilter : `url(#${fullFilterId})`,
             }}
           />
         </button>
