@@ -726,7 +726,9 @@ export function CustomizeDrawer({
                       <button
                         key={edgeId}
                         type="button"
-                        onClick={() => onBookmarkUpsert(targetBmPageId, { edge: edgeId })}
+                        onClick={() =>
+                          onBookmarkUpsert(targetBmPageId, { edge: edgeId, offset: 0 })
+                        }
                         className={`h-7 rounded-md text-[11px] font-medium capitalize transition-colors cursor-pointer ${
                           activeBookmark.edge === edgeId
                             ? 'bg-white text-[#1D1B18] shadow-xs'
@@ -821,19 +823,103 @@ export function CustomizeDrawer({
                   </div>
                 )}
 
-                <div className="flex items-center gap-3">
-                  <span className="text-[11px] text-[#6B645C] shrink-0">Position</span>
-                  <input
-                    type="range"
-                    min={16}
-                    max={84}
-                    value={activeBookmark.position}
-                    onChange={(e) =>
-                      onBookmarkUpsert(targetBmPageId, { position: Number(e.target.value) })
-                    }
-                    className="w-full accent-[#1D1B18] h-1.5 cursor-pointer"
-                  />
-                </div>
+                {(() => {
+                  const isTopEdge = activeBookmark.edge === 'top';
+                  const isRightEdge = activeBookmark.edge === 'right';
+                  const offsetVal =
+                    typeof activeBookmark.offset === 'number' && Number.isFinite(activeBookmark.offset)
+                      ? activeBookmark.offset
+                      : 0;
+                  const horizontalSlider = isTopEdge ? (
+                    <div className="flex items-center gap-3">
+                      <span className="text-[11px] text-[#6B645C] w-[66px] shrink-0">
+                        Left / Right
+                      </span>
+                      <input
+                        type="range"
+                        aria-label="Bookmark left or right"
+                        min={8}
+                        max={92}
+                        value={activeBookmark.position}
+                        onChange={(e) =>
+                          onBookmarkUpsert(targetBmPageId, { position: Number(e.target.value) })
+                        }
+                        className="w-full accent-[#1D1B18] h-1.5 cursor-pointer"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-3">
+                      <span className="text-[11px] text-[#6B645C] w-[66px] shrink-0">
+                        Left / Right
+                      </span>
+                      <input
+                        type="range"
+                        aria-label="Bookmark left or right"
+                        min={isRightEdge ? -88 : -12}
+                        max={isRightEdge ? 12 : 88}
+                        value={offsetVal}
+                        onChange={(e) =>
+                          onBookmarkUpsert(targetBmPageId, { offset: Number(e.target.value) })
+                        }
+                        className="w-full accent-[#1D1B18] h-1.5 cursor-pointer"
+                      />
+                    </div>
+                  );
+
+                  const verticalSlider = isTopEdge ? (
+                    <div className="flex items-center gap-3">
+                      <span className="text-[11px] text-[#6B645C] w-[66px] shrink-0">
+                        Up / Down
+                      </span>
+                      <input
+                        type="range"
+                        aria-label="Bookmark up or down"
+                        min={-12}
+                        max={88}
+                        value={offsetVal}
+                        onChange={(e) =>
+                          onBookmarkUpsert(targetBmPageId, { offset: Number(e.target.value) })
+                        }
+                        className="w-full accent-[#1D1B18] h-1.5 cursor-pointer"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-3">
+                      <span className="text-[11px] text-[#6B645C] w-[66px] shrink-0">
+                        Up / Down
+                      </span>
+                      <input
+                        type="range"
+                        aria-label="Bookmark up or down"
+                        min={8}
+                        max={92}
+                        value={activeBookmark.position}
+                        onChange={(e) =>
+                          onBookmarkUpsert(targetBmPageId, { position: Number(e.target.value) })
+                        }
+                        className="w-full accent-[#1D1B18] h-1.5 cursor-pointer"
+                      />
+                    </div>
+                  );
+
+                  return (
+                    <div className="space-y-2">
+                      {horizontalSlider}
+                      {verticalSlider}
+                      {offsetVal !== 0 && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => onBookmarkUpsert(targetBmPageId, { offset: 0 })}
+                            className="text-[10px] font-medium text-[#7A7269] hover:text-[#1D1B18] cursor-pointer"
+                          >
+                            Reset edge offset
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </>
             )}
           </section>
